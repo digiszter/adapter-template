@@ -1,28 +1,32 @@
 {
   "protocol": "school-os/integration/v1",
+  "integration_contract": "1.0.0",
   "schemas": [
     {
       "file": "protocol/schemas/request.schema.json",
       "id": "https://school-os.example/schemas/integration/v1/request.json",
-      "source": "School OS integration contract v1, the request envelope",
-      "fingerprint": "sha256:74423afd5cd5a00da73c8da8432c61fc72db741d3a79c22b6b4b815e1b0de2c2"
+      "source": "derived",
+      "fingerprint": "sha256:74423afd5cd5a00da73c8da8432c61fc72db741d3a79c22b6b4b815e1b0de2c2",
+      "basis": "School OS integration contract 1.0.0, the HTTPS request envelope (published as text, not as a schema)"
     },
     {
       "file": "protocol/schemas/response.schema.json",
       "id": "https://school-os.example/schemas/integration/v1/response.json",
-      "source": "School OS integration contract v1, the response envelope",
-      "fingerprint": "sha256:d11f0725711862fa20c59cf6de5197682df1aed1d0b96eeb4b75cb05ebd8e8c1"
+      "source": "derived",
+      "fingerprint": "sha256:d11f0725711862fa20c59cf6de5197682df1aed1d0b96eeb4b75cb05ebd8e8c1",
+      "basis": "School OS integration contract 1.0.0, the HTTPS response envelope (published as text, not as a schema)"
     },
     {
       "file": "protocol/schemas/error.schema.json",
       "id": "https://school-os.example/schemas/integration/v1/error.json",
       "source": "derived",
-      "fingerprint": "sha256:dcacbd4f853b59b52555d418486cbd81f5bc62ec7030e2dea4da5b86b448f4ac"
+      "fingerprint": "sha256:dcacbd4f853b59b52555d418486cbd81f5bc62ec7030e2dea4da5b86b448f4ac",
+      "basis": "School OS integration contract 1.0.0, the HTTPS error answer (published as text, not as a schema)"
     },
     {
       "file": "protocol/schemas/core.printers-1.0.schema.json",
       "id": "https://school-os.example/schemas/integration/v1/core.printers/1.0.json",
-      "source": "School OS function core.printers, contract 1.0",
+      "source": "School OS integration contract 1.0.0, the function core.printers 1.0 (print-counters/schema-1.0.json)",
       "fingerprint": "sha256:6dc9260a63c511940d139d8e03391e6bc40ac1204ab3a3ed9b3cf9eaace4c674"
     }
   ]
