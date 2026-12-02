@@ -1,8 +1,9 @@
 # A release is made by a push to main whose VERSION has no GitHub Release yet: a merged pull request that bumps VERSION,
-# example_push/__init__.py, adapter.yaml and the first CHANGELOG.md entry to X.Y.Z. The run builds the package with ./ci.sh dist (the
+# the program's __init__.py, adapter.yaml and the first CHANGELOG.md entry to X.Y.Z. The run builds the package with ./ci.sh dist (the
 # check runs once more, on Python 3.8), signs SHA256SUMS with the release key (an SSH signature, namespace "file",
-# principal release@adapter-template: allowed_signers), creates the tag vX.Y.Z on that commit with its own token
-# and publishes the GitHub Release with example-push-X.Y.Z.tar.gz, SHA256SUMS and SHA256SUMS.sig. Pushing the tag vX.Y.Z of a
+# principal: the one key of allowed_signers), creates the tag vX.Y.Z on that commit with its own token and publishes
+# the GitHub Release with the package ./ci.sh dist made (<program>-X.Y.Z.tar.gz), SHA256SUMS and SHA256SUMS.sig. The
+# workflow names no adapter: tools/new_adapter.py leaves it as it is. Pushing the tag vX.Y.Z of a
 # commit on main by hand releases the same way. A version is released once and never replaced: a run whose version
 # already has a release does nothing, and a tag of that version on another commit fails the run. README.md, "Releases".
 name: release
@@ -87,11 +88,15 @@ jobs:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: |
           [ -n "$RELEASE_SIGNING_KEY" ] || { echo "the secret RELEASE_SIGNING_KEY is not set"; exit 1; }
+          principal=$(awk '!/^#/ && NF { print $1 }' allowed_signers)
+          if [ -z "$principal" ] || [ "$(printf '%s\n' "$principal" | wc -l)" -ne 1 ]; then
+            echo "allowed_signers must hold exactly one key"; exit 1
+          fi
           key="$RUNNER_TEMP/release.key"
           (umask 077 && printf '%s\n' "$RELEASE_SIGNING_KEY" > "$key")
           ssh-keygen -q -Y sign -f "$key" -n file dist/SHA256SUMS
           shred -u "$key"
-          ssh-keygen -Y verify -f allowed_signers -I release@adapter-template -n file -s dist/SHA256SUMS.sig < dist/SHA256SUMS
+          ssh-keygen -Y verify -f allowed_signers -I "$principal" -n file -s dist/SHA256SUMS.sig < dist/SHA256SUMS
       # Only now, as a release tag can be neither moved nor deleted: a failed build leaves no tag behind. A tag made
       # with the run's own token starts no new run. A tag of this version on this commit (pushed by hand, or by a run
       # that failed after tagging) is used as it is.
@@ -118,5 +123,8 @@ jobs:
           awk -v v="$VERSION" '/^## / { on = ($2 == v) ; next } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           [ -s "$RUNNER_TEMP/notes.md" ] || { echo "CHANGELOG.md has no entry for $VERSION"; exit 1; }
           printf '\nVerify before installing: README.md, "Releases".\n' >> "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" --verify-tag --title "example-push $VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
-            "dist/example-push-$VERSION.tar.gz" dist/SHA256SUMS dist/SHA256SUMS.sig
+          set -- dist/*-"$VERSION".tar.gz
+          if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then echo "dist/ holds no single package of $VERSION"; exit 1; fi
+          program=$(basename "$1" "-$VERSION.tar.gz")
+          gh release create "$TAG" --verify-tag --title "$program $VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
+            "$1" dist/SHA256SUMS dist/SHA256SUMS.sig

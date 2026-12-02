@@ -13,7 +13,9 @@
 
    It renames the program, its package, units and settings' example, the adapter type (`<vendor>.<function>`), the
    settings' prefix, the repository and its release principal (`release@<name>`), starts `VERSION` at 0.1.0 and a new
-   `CHANGELOG.md`, and empties `allowed_signers`.
+   `CHANGELOG.md`, and empties `allowed_signers`. It leaves `.github/` as it is: the workflows name no adapter (the
+   release takes its principal from `allowed_signers` and its package from `./ci.sh dist`), so pushing the renamed copy
+   needs no token with the `workflow` scope.
 
 3. **The release key.** One ed25519 SSH key per repository, its private half only in the repository's
    `RELEASE_SIGNING_KEY` secret. Make it in memory and pipe it straight into the secret, so no copy stays:
