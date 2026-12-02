@@ -13,7 +13,7 @@
 
    It renames the program, its package, units and settings' example, the adapter type (`<vendor>.<function>`), the
    settings' prefix, the repository and its release principal (`release@<name>`), makes the README and `AGENTS.md`
-   speak of the new adapter, starts `VERSION` at 0.1.0 and a new `CHANGELOG.md` (`## 0.1.0 — unreleased`), empties
+   speak of the new adapter, starts a new `CHANGELOG.md` (no entry: the release writes them), empties
    `allowed_signers`, and removes itself and its test (`tools/new_adapter.py`, `tests/test_new_adapter.py`): they belong
    to the template. It leaves the template's name where it means the template: this guide, and the template's example
    runs in `docs/sos-adapter-trial.md`. It leaves `.github/` as it is: the workflows name no adapter (the release takes
@@ -35,8 +35,9 @@
    `allowed_signers` as its trust anchor (`/etc/sos-adapter/trust/<owner>__<name>.allowed_signers`).
 
 4. **The repository's settings** (once, by an owner): a ruleset on `main` (pull requests, the CI checks required, no
-   force push or deletion), a ruleset on the tags `v*` (no deletion or update), secret scanning with push protection,
-   Dependabot alerts, private vulnerability reporting, auto-merge for Renovate's non-major updates (`renovate.json`).
+   force push or deletion), a ruleset on the tags `v*` (no deletion or update), immutable releases (Settings, General,
+   Releases), secret scanning with push protection, Dependabot alerts, private vulnerability reporting, auto-merge for
+   Renovate's non-major updates (`renovate.json`).
 
 5. **The vendor.** Replace `<package>/vendor.py` (the vendor's API client) and `<package>/messages.py` (its reading as
    the function's message), and `mock/vendor_mock.py` with `mock/data/` (synthetic data only) and the tests of the
@@ -50,10 +51,11 @@
 7. **Another language.** Keep the package contract (`adapter.yaml`, the units, the settings' example, `check`), the
    protocol (`protocol/`) and the behaviour the tests describe; the mocks and the host fixture work for any
    implementation. `./ci.sh` and the release workflow then build the program the language's way, still as a
-   reproducible archive of the files `adapter.yaml` lists.
+   reproducible archive of the files `adapter.yaml` lists (`tools/package.py`), its version written into the one
+   `VERSION = "0.0.0"` line of a listed file (or into the language's own place, taught to `tools/package.py`).
 
-8. **The first release.** The release workflow releases a version only when its changelog heading carries a date:
-   while it reads `## 0.1.0 — unreleased`, merges release nothing. Date it (`## 0.1.0 — YYYY-MM-DD`, the day of the
-   release) with its entry filled in and merge: the release workflow publishes `v0.1.0`. Every later release the same
-   way: the version in its four places, its heading dated (README.md, "Releases"). Then pin it in the institution's
-   deployment repository and install it with `sos-adapter` (docs/sos-adapter-trial.md).
+8. **The releases.** Nothing to write: once the release key is in place (3), the first push to `main` that CI passes
+   releases `v0.1.0`, and every later merge that changes the package releases the next version, its changelog entry
+   written from the commits' Conventional Commits types (README.md, "Releases"). Until the key is there, the release
+   run fails and says so: the adapter is not released, and nobody is told it is. Then pin a release in the
+   institution's deployment repository and install it with `sos-adapter` (docs/sos-adapter-trial.md).

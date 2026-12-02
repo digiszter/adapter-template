@@ -1,7 +1,9 @@
 # Changelog: the School OS adapter template and its reference adapter, example-push
 
-The versions of `example-push` (`VERSION`; Semantic Versioning). A repository made from this template starts its own
-changelog (docs/new-adapter.md).
+The versions of `example-push` (Semantic Versioning). After 0.1.2 the release writes each version's entry from the
+Conventional Commits that changed the package (README.md, "Releases"): the GitHub Release and the package's
+`CHANGELOG.md` carry it; this file holds only the entries written by hand before. A repository made from this
+template starts its own changelog (docs/new-adapter.md).
 
 ## 0.1.2 — 2026-12-02
 

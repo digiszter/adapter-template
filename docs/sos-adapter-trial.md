@@ -50,8 +50,8 @@ the loopback (CI's run).
 1. **The CLI**: the release pinned in `tests/trial/sos-adapter.lock`, from its GitHub release; its archive must have
    the pinned digest and its `SHA256SUMS` a good signature of `release@sos-adapter`
    (`tests/trial/sos-adapter.allowed_signers`) before anything of it runs.
-2. **The adapter's two releases**: by default built from the checkout as `VERSION` and the next patch, signed with a
-   key made for the trial and served by a fake GitHub on 127.0.0.1; with `--released A B` this repository's published
+2. **The adapter's two releases**: by default built from the checkout as 0.1.0 and 0.1.1 (`tools/package.py`, the
+   release's own recipe), signed with a key made for the trial and served by a fake GitHub on 127.0.0.1; with `--released A B` this repository's published
    releases through GitHub's API (with the read token in `/etc/sos-adapter/github-token`, if there is one), checked
    against `allowed_signers`.
 3. **The mocks**: School OS over HTTPS on 127.0.0.1:8443 (a throwaway CA, the binding `core.printers/dev`), the print

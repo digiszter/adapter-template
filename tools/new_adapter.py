@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Make this template a new adapter's repository: rename the program, its package, units and settings, the adapter
-type, the settings' prefix, the repository and its release principal; start the version and the changelog anew; empty
-allowed_signers (the new repository's own release key goes there: docs/new-adapter.md).
+type, the settings' prefix, the repository and its release principal; start the changelog anew (a checkout carries no
+version: the first release is 0.1.0); empty allowed_signers (the new repository's own release key goes there:
+docs/new-adapter.md).
 
   tools/new_adapter.py --name acme-push --adapter acme.printers --prefix ACME --repository example-org/adapter-acme
 
@@ -141,25 +142,17 @@ def main(argv=None):
     for old, new in moves:
         os.rename(os.path.join(root, old), os.path.join(root, new))
         print("renamed  %s -> %s" % (old, new))
-    version = open(os.path.join(root, "VERSION")).read().strip()
-    for rel, old, new in (("VERSION", version, "0.1.0"), ("%s/__init__.py" % package, 'VERSION = "%s"' % version,
-                                                          'VERSION = "0.1.0"'),
-                          ("adapter.yaml", "version: %s\n" % version, "version: 0.1.0\n"),
-                          ("adapter.yaml", "%s %s\n" % (args.name, version), "%s 0.1.0\n" % args.name)):
-        path = os.path.join(root, rel)
-        text = open(path).read()
-        with open(path, "w") as handle:
-            handle.write(text.replace(old, new, 1))
     with open(os.path.join(root, "CHANGELOG.md"), "w") as handle:
-        handle.write("# Changelog: %s\n\nThe adapter's versions (`VERSION`; Semantic Versioning).\n\n## 0.1.0 — unreleased\n\n"
-                     "- The first version, made from the School OS adapter template.\n" % args.name)
+        handle.write("# Changelog: %s\n\nThe adapter's versions (Semantic Versioning). The release writes each "
+                     "version's entry from the Conventional Commits\nthat changed the package (README.md, "
+                     "\"Releases\"): the GitHub Release and the package's `CHANGELOG.md` carry it.\n" % args.name)
     with open(os.path.join(root, "allowed_signers"), "w") as handle:
         handle.write("# release@%s namespaces=\"file\" ssh-ed25519 <the release key's public half: docs/new-adapter.md>\n"
                      % repo_name)
     for rel in REMOVED:
         os.remove(os.path.join(root, rel))
         print("removed  " + rel)
-    print("reset    VERSION, CHANGELOG.md, allowed_signers\nnext: docs/new-adapter.md (the release key, the vendor "
+    print("reset    CHANGELOG.md, allowed_signers\nnext: docs/new-adapter.md (the release key, the vendor "
           "client, the mapping, ./ci.sh)")
     return 0
 
