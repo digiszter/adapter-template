@@ -1,5 +1,5 @@
-"""tools/new_adapter.py on a copy of this repository: every name of the template is replaced, the version starts at
-0.1.0, and the renamed copy passes its own tests (all but this one)."""
+"""tools/new_adapter.py on a copy of this repository: every name of the template is replaced, the workflows stay as
+they are, the version starts at 0.1.0, and the renamed copy passes its own tests (all but this one)."""
 
 import os
 import shutil
@@ -32,6 +32,9 @@ class NewAdapterTest(unittest.TestCase):
                                "--adapter", "acme.printers", "--prefix", "ACME", "--repository",
                                "example-org/adapter-acme"], stdout=subprocess.PIPE, universal_newlines=True)
         self.assertEqual(0, done.returncode, done.stdout)
+        for rel in new_adapter.tracked(REPO):
+            if rel.startswith(".github/"):
+                self.assertEqual(read(os.path.join(REPO, rel)), read(os.path.join(root, rel)), rel + " was changed")
         left = []
         for rel in new_adapter.tracked(root):
             if rel in ("tools/new_adapter.py", "tests/test_new_adapter.py"):

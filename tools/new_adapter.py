@@ -60,7 +60,8 @@ def main(argv=None):
              ("example_push", package), ("example-push", args.name), ("example.printers", args.adapter),
              ("EXAMPLE_", args.prefix + "_")]
     for rel in tracked(root):
-        if rel.startswith("tools/new_adapter.py") or rel.startswith("tests/test_new_adapter.py"):
+        # The workflows name no adapter: a changed workflow could not be pushed without the token's workflow scope.
+        if rel.startswith(("tools/new_adapter.py", "tests/test_new_adapter.py", ".github/")):
             continue
         path = os.path.join(root, rel)
         with open(path, "rb") as handle:
