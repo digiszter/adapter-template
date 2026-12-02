@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """The protocol's schemas against their authoritative, published versions.
 
-protocol/contracts.json names every schema of protocol/schemas/ with its $id, the source it was copied from and its
-fingerprint: the SHA-256 of the schema's canonical JSON without its annotations (title, description, $comment,
-examples). Annotations may be reworded here; anything that changes validation may not.
+protocol/contracts.json names the released integration contract the schemas follow (integration_contract) and every
+schema of protocol/schemas/ with its $id, the source it was copied from (`derived`: the template's own reading of the
+contract's text, which publishes no schema for it; `basis` names that text) and its fingerprint: the SHA-256 of the
+schema's canonical JSON without its annotations (title, description, $comment, examples). Annotations may be reworded
+here; anything that changes validation may not.
 
   tools/contracts.py check          the local schemas still have the fingerprints contracts.json records
   tools/contracts.py compare DIR    the published schemas under DIR (found by $id, in any layout: e.g. the
-                                    contracts a School OS developer host hands out) validate the same as the local ones
+                                    contracts a School OS developer host hands out) validate the same as the local ones,
+                                    and DIR's versions.json (when it has one) names the same integration contract
   tools/contracts.py fingerprint FILE...
 Exit code 0: they agree; 1: a difference (printed); 2: usage."""
 
@@ -75,11 +78,19 @@ def published(directory):
 def compare(directory):
     found = published(directory)
     bad = 0
+    versions = os.path.join(directory, "versions.json")
+    if os.path.isfile(versions):
+        theirs, ours = load(versions).get("integration_contract"), recorded().get("integration_contract")
+        if theirs == ours:
+            print("integration contract %s: same as versions.json" % ours)
+        else:
+            print("integration contract: DIFFERS (contracts.json %s, versions.json %s)" % (ours, theirs))
+            bad += 1
     for item in recorded()["schemas"]:
         local = load(os.path.join(REPO, item["file"]))
         if item["id"] not in found:
             if item.get("source") == "derived":
-                print("%s: not published (the template's own reading of the protocol's text)" % item["id"])
+                print("%s: not published (the template's own reading of %s)" % (item["id"], item.get("basis", "the protocol's text")))
             else:
                 print("%s: MISSING from %s" % (item["id"], directory))
                 bad += 1

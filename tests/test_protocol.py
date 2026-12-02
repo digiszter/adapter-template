@@ -94,6 +94,19 @@ class SchemaTest(unittest.TestCase):
         self.assertEqual(1, result.returncode)
         self.assertIn("core.printers/1.0.json: DIFFERS", result.stdout)
 
+    def test_the_published_contracts_name_the_same_integration_contract(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        ours = load(PROTOCOL, "contracts.json")["integration_contract"]
+        compare = ["python3", "-B", os.path.join(REPO, "tools", "contracts.py"), "compare", tmp]
+        for item in load(PROTOCOL, "contracts.json")["schemas"]:
+            shutil.copy(os.path.join(REPO, item["file"]), tmp)
+        for version, code in ((ours, 0), ("0.9.0", 1)):
+            with open(os.path.join(tmp, "versions.json"), "w") as handle:
+                json.dump({"integration_contract": version}, handle)
+            result = subprocess.run(compare, stdout=subprocess.PIPE, universal_newlines=True)
+            self.assertEqual(code, result.returncode, result.stdout)
+
     def test_the_examples_and_the_fixture_validate(self):
         self.assertEqual([], schema.errors(load(PROTOCOL, "examples", "request.json"), REQUEST))
         self.assertEqual([], schema.errors(load(PROTOCOL, "examples", "response.json"), RESPONSE))

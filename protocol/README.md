@@ -1,15 +1,17 @@
 # The School OS integration protocol v1 over HTTPS
 
 What an external adapter speaks with School OS, in any language. The JSON schemas are in `schemas/`, examples in
-`examples/`; `contracts.json` records, for every schema, its `$id`, the source it is a copy of and its fingerprint (the
-SHA-256 of the schema without its annotations). The authoritative versions are School OS's published contracts (a
+`examples/`; `contracts.json` records the released integration contract they follow (1.0.0) and, for every schema, its
+`$id`, the source it is a copy of and its fingerprint (the SHA-256 of the schema without its annotations). The contract
+publishes the function schemas; the HTTPS envelope and the error answer it gives as text: those schemas are the
+template's own reading of it (`derived`). The authoritative versions are School OS's published contracts (a
 developer host hands them out: `bin/dev contracts`); `../tools/contracts.py compare DIR` checks that the copies here
 validate exactly as those do, `../tools/contracts.py check` that nobody changed a copy here by hand.
 
 | Schema | `$id` | |
 |---|---|---|
-| `schemas/request.schema.json` | `https://school-os.example/schemas/integration/v1/request.json` | the request envelope |
-| `schemas/response.schema.json` | `https://school-os.example/schemas/integration/v1/response.json` | the answer (200) |
+| `schemas/request.schema.json` | `https://school-os.example/schemas/integration/v1/request.json` | the request envelope; derived from the contract's text, not published |
+| `schemas/response.schema.json` | `https://school-os.example/schemas/integration/v1/response.json` | the answer (200); derived from the contract's text, not published |
 | `schemas/error.schema.json` | `https://school-os.example/schemas/integration/v1/error.json` | the error body; derived from the protocol's text, not published |
 | `schemas/core.printers-1.0.schema.json` | `https://school-os.example/schemas/integration/v1/core.printers/1.0.json` | the function `core.printers` 1.0: the `data` of a message |
 
