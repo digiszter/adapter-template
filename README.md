@@ -19,13 +19,13 @@ What is here:
 | `tests/` | unit, protocol and error-handling tests (no network beyond the loopback), the host fixture, the host trial |
 | `adapter.yaml`, `units/`, `example-push.env.example` | the package for `sos-adapter`: manifest, systemd units, the settings' example |
 | `ci.sh`, `.github/workflows/` | the one check (locally and in CI), the automatic signed release |
-| `tools/` | the schema comparison (`contracts.py`), a throwaway test CA (`test_ca.py`), the renaming for a new adapter (`new_adapter.py`) |
+| `tools/` | the release (`release.py`) and its package (`package.py`), the schema comparison (`contracts.py`), a throwaway test CA (`test_ca.py`), the renaming for a new adapter (`new_adapter.py`) |
 | `docs/` | [making a new adapter](docs/new-adapter.md), [the sos-adapter trial](docs/sos-adapter-trial.md) |
 
 ## Quick start
 
 ```sh
-./ci.sh                                   # the check: versions, schemas, tests (Python 3.8 or later, openssl for HTTPS)
+./ci.sh                                   # the check: schemas, tests, the release plan (Python 3.8 or later, openssl for HTTPS)
 python3 mock/vendor_mock.py --live &      # the synthetic print server on 127.0.0.1:8081
 EXAMPLE_URL=http://127.0.0.1:8081 EXAMPLE_API_KEY=synthetic-vendor-key ./example-push.py --dry-run
 ```
@@ -111,15 +111,37 @@ outputs: [docs/sos-adapter-trial.md](docs/sos-adapter-trial.md).
 
 ## Releases
 
-Semantic Versioning, one version in `VERSION`, `example_push/__init__.py`, `adapter.yaml` (`version`, `check.expect`)
-and the first entry of `CHANGELOG.md` (`./ci.sh` checks them). The entry's heading says whether it is released:
-`## X.Y.Z — YYYY-MM-DD` (the release's date) or `## X.Y.Z — unreleased`. A push to `main` whose `VERSION` has no GitHub
-Release yet and whose heading is dated is released by `.github/workflows/release.yml` with no manual step; an
-`unreleased` heading releases nothing, until a change dates it. The release: the check, the package (`./ci.sh dist`:
-a reproducible archive of `adapter.yaml` and the files it lists), `SHA256SUMS` signed with the repository's release
-key (an SSH key; its only copy is the `RELEASE_SIGNING_KEY` secret, its public half is `allowed_signers`), the tag
-`vX.Y.Z` and the GitHub Release with the three files. `sos-adapter` checks the signature against the host's copy of
-`allowed_signers` and the archive against the pinned digest. Check a release by hand:
+No version is written by hand: a checkout carries none (`version` and `check.expect` in `adapter.yaml` and `VERSION`
+in `example_push/__init__.py` hold the placeholder 0.0.0), the published releases and their tags `vX.Y.Z` hold them.
+Once CI has passed on a push to `main`, `.github/workflows/release.yml` (`tools/release.py`) releases the commit when
+a **release input** changed since the last published release:
+
+| | |
+|---|---|
+| a release input (releases) | `adapter.yaml` and the files it lists (the program, its units, the settings' example, the licence), the packaging (`tools/package.py`); the version lines are read as the placeholder |
+| not one (releases nothing) | `README.md` and `CHANGELOG.md` (they ship, as the package's documentation: the next release carries them), tests, mocks, `protocol/`, `docs/`, `tools/` other than the packaging, `ci.sh`, `.github/`, `requirements-ci.txt` (CI only: the adapter has no dependency of its own), `renovate.json`, `dev/`, `bin/` |
+
+The version is the last one raised by the [Conventional Commits](https://www.conventionalcommits.org) of the commits
+that changed an input, so the commit's type is the change's Semantic Versioning class and reviewed with it: a breaking
+change (`feat!:`, `fix!:`, or a `BREAKING CHANGE:` footer) raises the major, `feat` the minor, anything else the patch.
+Below 1.0.0 a breaking change raises the minor and anything else the patch (0.y.z: y is the compatibility line). A
+breaking change is what needs the installation to act: a renamed or a new required setting, another function or
+contract major, a state format an old release cannot read. `adapter.yaml` sets a floor: a new required setting, a
+state format one side cannot read, a function dropped or of another major is a breaking change whatever the commits
+say, and `./ci.sh` fails on the pull request until a commit declares it. The first release is 0.1.0. `./ci.sh` prints
+what merging the checkout's HEAD releases (`tools/release.py plan`). Several changes released together are one pull
+request (or merges in a row: a run releases everything merged before it).
+
+The release, in one run at a time: the package (`tools/package.py`: a reproducible archive of `adapter.yaml` and the
+files it lists, the version written into its three places, `CHANGELOG.md` with the new entry generated from the
+commits), `SHA256SUMS` signed with the repository's release key (an SSH key; its only copy is the `RELEASE_SIGNING_KEY`
+secret, its public half is `allowed_signers`), a draft GitHub Release with the three files, the files downloaded and
+compared, then the release published (GitHub makes the tag `vX.Y.Z` on the commit only then), downloaded and compared
+once more, the tag checked. A run that stopped half way leaves at most a draft, which the next run (a rerun, the next
+push, the daily run) deletes before it makes the release. A version is released once: one whose tag exists is never
+made again, a published release is never changed (and, with the repository's immutable releases on, cannot be). A
+commit that needs a release but whose CI failed fails the release run. `sos-adapter` checks the signature against the
+host's copy of `allowed_signers` and the archive against the pinned digest. Check a release by hand:
 
 ```sh
 ssh-keygen -Y verify -f allowed_signers -I release@adapter-template -n file -s SHA256SUMS.sig < SHA256SUMS

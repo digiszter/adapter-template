@@ -9,8 +9,8 @@ Only for a throwaway machine (the CI runner, a test VM or a systemd container): 
 
 The CLI is the pinned sos-adapter release (tests/trial/sos-adapter.lock), downloaded from its public GitHub release
 and checked against the pinned digest and its release key before anything runs. The adapter's releases:
-  local       built from this checkout as its VERSION and as the next patch version, signed with a key made for the
-              trial and served by a fake GitHub on 127.0.0.1; nothing leaves the machine but the CLI's download
+  local       built from this checkout as 0.1.0 and 0.1.1 (tools/package.py), signed with a key made for the trial and
+              served by a fake GitHub on 127.0.0.1; nothing leaves the machine but the CLI's download
   --released  the repository's own published releases A and B, through GitHub's API, checked against allowed_signers
               (the release key's public half in this repository) and the digests in their signed SHA256SUMS; with a
               read token in /etc/sos-adapter/github-token (root, 0600, the only file in /etc/sos-adapter, placed
@@ -23,14 +23,12 @@ dynamic user), update to B (the state is kept), a run of B, roll back to A, a ru
 state stay). Every command and its output is printed (docs/sos-adapter-trial.md shows a run).
 """
 
-import io
 import json
 import os
 import re
 import shutil
 import stat
 import subprocess
-import tarfile
 import sys
 import tempfile
 import threading
@@ -43,6 +41,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(REPO, "tools"))
 sys.path.insert(0, HERE)
+import package  # noqa: E402
 import test_ca  # noqa: E402
 from sos_adapter import download as download_cli, lock, sha256, verify  # noqa: E402
 
@@ -58,6 +57,7 @@ SERVICE, TIMER = "sos-%s_%s.service" % (INSTANCE, NAME), "sos-%s_%s.timer" % (IN
 TRIAL = "/etc/sos-adapter-trial"     # the trial's CA and the mocks' files: readable by the adapter's dynamic user
 TOKEN, VENDOR_KEY = "synthetic-trial-token", "synthetic-vendor-key"
 GITHUB_API = "https://api.github.com"
+LOCAL_VERSIONS = ("0.1.0", "0.1.1")   # the local releases A and B: a checkout carries no version of its own
 READ_TOKEN = "/etc/sos-adapter/github-token"   # sos-adapter's download token: --released only, placed by the operator
 
 
@@ -129,50 +129,21 @@ class FakeGitHub:
 
 
 def build(out, version, key):
-    """This checkout's package as `version` (what ./ci.sh dist builds, with the version in its four places), signed."""
-    current = open(os.path.join(REPO, "VERSION")).read().strip()
-    with open(os.path.join(REPO, "adapter.yaml")) as handle:
-        manifest = handle.read()
-    files = re.findall(r"^  - path: (.*)$", manifest, re.M)
-    os.makedirs(out)
-    archive = os.path.join(out, "%s-%s.tar.gz" % (NAME, version))
-    with tarfile.open(archive, "w:gz") as tar:
-        for rel in ["adapter.yaml"] + files:
-            with open(os.path.join(REPO, rel), "rb") as handle:
-                data = handle.read()
-            if rel in ("adapter.yaml", "example_push/__init__.py", "CHANGELOG.md"):
-                text = data.decode("utf-8")
-                if rel == "CHANGELOG.md":
-                    text = text.replace("\n## %s " % current, "\n## %s — trial build\n\n- A trial build.\n\n## %s "
-                                        % (version, current), 1) if version != current else text
-                else:
-                    text = text.replace("version: %s\n" % current, "version: %s\n" % version) \
-                        .replace("%s %s\n" % (NAME, current), "%s %s\n" % (NAME, version)) \
-                        .replace('VERSION = "%s"' % current, 'VERSION = "%s"' % version)
-                data = text.encode("utf-8")
-            info = tarfile.TarInfo("%s-%s/%s" % (NAME, version, rel))
-            info.size = len(data)
-            info.mode = 0o755 if os.access(os.path.join(REPO, rel), os.X_OK) else 0o644
-            info.mtime = 946684800
-            tar.addfile(info, io.BytesIO(data))
-    with open(os.path.join(out, "SHA256SUMS"), "w") as handle:
-        handle.write("%s  %s\n" % (sha256(archive)[7:], os.path.basename(archive)))
+    """This checkout's package as `version` (tools/package.py, the release's own recipe), signed with the trial key."""
+    archive = package.build(out, version)
     subprocess.run(["ssh-keygen", "-q", "-Y", "sign", "-f", key, "-n", "file", os.path.join(out, "SHA256SUMS")],
                    check=True)
     return {"version": version, "digest": sha256(archive)}
 
 
 def local_releases(work, github):
-    current = open(os.path.join(REPO, "VERSION")).read().strip()
-    major, minor, patch = current.split(".")
-    following = "%s.%s.%d" % (major, minor, int(patch) + 1)
     key = os.path.join(work, "trial-release-key")
     subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "release@adapter-template", "-f", key],
                    check=True)
     with open(key + ".pub") as handle:
         allowed = 'release@adapter-template namespaces="file" %s\n' % " ".join(handle.read().split()[:2])
     releases = []
-    for version in (current, following):
+    for version in LOCAL_VERSIONS:
         out = os.path.join(work, "release-" + version)
         releases.append(build(out, version, key))
         github.publish(REPOSITORY, version, out)

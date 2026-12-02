@@ -5,9 +5,9 @@ first, then `protocol/README.md`. These rules hold for every change.
 
 ## The one check
 
-`./ci.sh` runs everything CI runs on a pull request, besides the host trial: the version in its four places, the
-schemas against their recorded versions (`tools/contracts.py check`), the unit, protocol and error-handling tests, the
-host fixture. Run it before every commit; `git add` a new file first (`tests/test_repository.py` reads `git ls-files`).
+`./ci.sh` runs everything CI runs on a pull request, besides the host trial: the schemas against their recorded
+versions (`tools/contracts.py check`), the unit, protocol, error-handling and release tests, the host fixture, and the
+release plan (`tools/release.py plan`: what merging HEAD releases). Run it before every commit; `git add` a new file first (`tests/test_repository.py` reads `git ls-files`).
 Python 3.8 is the oldest supported version: no syntax or library newer than 3.8 (no `match`, no `str.removeprefix`, no
 `zoneinfo` without a fallback). The adapter uses the standard library only; `requirements-ci.txt` is for CI's checks.
 
@@ -38,20 +38,23 @@ machine or container (docs/sos-adapter-trial.md); CI runs it on its runner.
   setting read is there), README.md.
 - A new file of the program: its line in `adapter.yaml` `files` (the package holds only what is listed).
 - The state's format: `store.STATE_FORMAT` and `adapter.yaml` `state` (`version`, and the formats it `reads`): an update
-  needs the installed format in the new release's `reads`, a rollback in the old one's.
+  needs the installed format in the new release's `reads`, a rollback in the old one's (or the change is breaking).
 - The units follow sos-adapter's unit rules (`tests/test_package.py`): a dynamic user, `@CONFIG@`, `@STATE@`,
   `@RELEASE@`, no write access outside the state directory.
 
 ## Releases
 
-A release is a merged pull request that raises the version in `VERSION`, `example_push/__init__.py`, `adapter.yaml`
-(`version` and `check.expect`) and a new first entry of `CHANGELOG.md` whose heading carries the release's date
-(`## X.Y.Z — YYYY-MM-DD`); `.github/workflows/release.yml` builds, signs, tags and publishes it with no manual step.
-A heading `## X.Y.Z — unreleased` releases nothing: a later pull request that dates it makes the release. A version
-is released once and never replaced. Semantic Versioning: a fix is a patch, a new optional behaviour a minor, a change
-that needs the installation to act (a renamed setting, a new required one, another function or contract major, a
-state format an old release cannot read) a major. The signing key lives only in the `RELEASE_SIGNING_KEY` secret;
-never ask for it, print it or copy it.
+Never write a version or a changelog entry: a checkout carries the placeholder 0.0.0 (`adapter.yaml` `version` and
+`check.expect`, `VERSION` in `example_push/__init__.py`; the package build fails on another value), and
+`.github/workflows/release.yml` releases every merge to `main` that changed a release input (`adapter.yaml`, the files
+it lists but `README.md` and `CHANGELOG.md`, `tools/package.py`) once CI passed on it, with the next version and the
+entry from the Conventional Commits of the commits that changed one (README.md, "Releases"). So the commit's type is
+the Semantic Versioning class, and part of the review: a fix or anything else is a patch, `feat` a new optional
+behaviour (a minor; below 1.0.0 a patch), and a change that needs the installation to act (a renamed setting, a new required one, another
+function or contract major, a state format an old release cannot read) is breaking: `type!:` or a `BREAKING CHANGE:`
+footer (the major; below 1.0.0 the minor). `./ci.sh` prints the plan and fails when `adapter.yaml` needs a breaking
+change no commit declares. A version is released once and never replaced; a run that stopped half way is made good by
+a rerun. The signing key lives only in the `RELEASE_SIGNING_KEY` secret; never ask for it, print it or copy it.
 
 ## Commits and pull requests
 

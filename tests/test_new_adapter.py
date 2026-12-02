@@ -1,6 +1,6 @@
 """tools/new_adapter.py on a fresh clone of this repository: every name of the template is replaced but where it means
 the template, the README and AGENTS.md speak of the new adapter, the workflows stay as they are, the tool and this test
-are gone, the version starts at 0.1.0, and docs/new-adapter.md's step 2 (`git add -A && ./ci.sh`) passes as written."""
+are gone, the changelog starts empty, and docs/new-adapter.md's step 2 (`git add -A && ./ci.sh`) passes as written."""
 
 import os
 import shutil
@@ -76,8 +76,8 @@ class NewAdapterTest(unittest.TestCase):
         for rel in ("acme-push.py", "acme_push/__init__.py", "adapter.yaml"):
             self.assertNotIn("reference adapter", read(os.path.join(root, rel)), rel)
         self.assertIn("adapter: acme.printers\n", read(os.path.join(root, "adapter.yaml")))
-        self.assertEqual("0.1.0\n", read(os.path.join(root, "VERSION")))
-        self.assertIn("\n## 0.1.0 — unreleased\n", read(os.path.join(root, "CHANGELOG.md")))
+        self.assertFalse(os.path.exists(os.path.join(root, "VERSION")))
+        self.assertNotIn("\n## ", read(os.path.join(root, "CHANGELOG.md")), "the release writes the first entry")
 
         check = subprocess.run(["./ci.sh"], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                universal_newlines=True)
