@@ -3,6 +3,12 @@
 The versions of `example-push` (`VERSION`; Semantic Versioning). A repository made from this template starts its own
 changelog (docs/new-adapter.md).
 
+## 0.1.1 — 2026-12-02
+
+- No change to the program or its package's behaviour.
+- The host trial counts what School OS received at the mock receiver, not in the last run's status: on a host booted
+  long ago the timer starts a run of its own as soon as the settings are complete.
+
 ## 0.1.0 — 2026-12-02
 
 - The reference adapter `example-push`: reads a synthetic print accounting server's counters and pushes them to School

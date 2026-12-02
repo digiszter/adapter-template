@@ -13,7 +13,7 @@ OS's core.printers function over HTTPS. Python 3.8+, standard library only. The 
   cli        the commands (a run, --flush, --status, --check, --dry-run)
 """
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 NAME = "example-push"
 # The School OS function this adapter speaks and the contract version it sends (protocol/README.md).
 FUNCTION = "core.printers"

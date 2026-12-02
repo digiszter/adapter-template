@@ -2,7 +2,7 @@
 # it needs, its units and its settings. sos-adapter installs, updates and rolls it back; docs/sos-adapter-trial.md.
 schema: sos-adapter/adapter/v1
 adapter: example.printers
-version: 0.1.0
+version: 0.1.1
 description: "Synthetic print accounting counters, pushed to School OS (the adapter template's reference adapter)"
 compatibility:
   cli:
@@ -33,7 +33,7 @@ files:
   - path: LICENSE
 check:
   argv: ["{release}/example-push.py", --version]
-  expect: example-push 0.1.0
+  expect: example-push 0.1.1
 units:
   - name: example-push.service
     file: units/example-push.service
