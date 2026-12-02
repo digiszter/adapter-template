@@ -52,10 +52,12 @@ state:
 
 class FakeGitHub:
     """The part of GitHub's API the release uses: releases (drafts, assets, publishing makes the tag), tags, CI runs.
-    A published release is immutable. fail_upload=N: the N-th asset upload answers 500 (a run stopped half way)."""
+    A published release is immutable. fail_upload=N: the N-th asset upload answers 500 (a run stopped half way);
+    fail_download: every asset download answers 500."""
 
     def __init__(self, root):
         self.root, self.releases, self.assets, self.ci, self.fail_upload, self.uploads = root, [], {}, {}, 0, 0
+        self.fail_download = False
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -86,7 +88,8 @@ class FakeGitHub:
                     return self.reply(404, {})
                 match = re.match(r"^/repos/o/r/releases/assets/(\d+)$", path)
                 if match:
-                    return self.reply(200, raw=fake.assets[int(match.group(1))])
+                    return self.reply(500, {}) if fake.fail_download else \
+                        self.reply(200, raw=fake.assets[int(match.group(1))])
                 match = re.match(r"^/repos/o/r/git/ref/tags/(.+)$", path)
                 if match:
                     sha = fake.tag(match.group(1))
@@ -336,6 +339,72 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual([], [item for item in self.github.releases if item["draft"]])
         self.assertEqual(3, len(self.github.files("v0.1.1")))
         self.package_of("v0.1.1")
+
+    def test_every_run_checks_the_last_published_release(self):
+        sha = git(self.root, "rev-parse", "HEAD")
+        self.run_release()
+        item = [item for item in self.github.releases if item["tag_name"] == "v0.1.0"][0]
+        ids = {asset["name"]: asset["id"] for asset in item["assets"]}
+        good = dict(self.github.assets)
+        # A run stopped after publishing, before its check: the next run (a rerun) downloads and checks the files.
+        self.lines[:] = []
+        self.assertFalse(self.run_release()["released"])
+        self.assertEqual(["the release v0.1.0 verified: its signature, its digest, the package of %s" % sha,
+                          "%s is released as v0.1.0: nothing to do" % sha], self.lines)
+        self.github.fail_download = True
+        with self.assertRaises(release.Failure) as caught:
+            self.run_release()
+        self.assertIn("HTTP 500", str(caught.exception.code))
+        self.github.fail_download = False
+        # Another archive: its digest is not the one SHA256SUMS names.
+        self.github.assets[ids["demo-0.1.0.tar.gz"]] = b"another archive"
+        with self.assertRaises(release.Failure) as caught:
+            self.run_release()
+        self.assertIn("is not the one its SHA256SUMS names", str(caught.exception.code))
+        # Another archive with its own SHA256SUMS: the signature does not verify.
+        sums = "%s  demo-0.1.0.tar.gz\n" % hashlib.sha256(b"another archive").hexdigest()
+        self.github.assets[ids["SHA256SUMS"]] = sums.encode()
+        with self.assertRaises(release.Failure) as caught:
+            self.run_release()
+        self.assertIn("signature does not verify", str(caught.exception.code))
+        # Another archive, its SHA256SUMS signed with the release key: it is not the package of the commit.
+        work = os.path.join(self.tmp, "forged")
+        os.makedirs(work)
+        with open(os.path.join(work, "SHA256SUMS"), "w") as handle:
+            handle.write(sums)
+        release.sign(work, self.key)
+        with open(os.path.join(work, "SHA256SUMS.sig"), "rb") as handle:
+            self.github.assets[ids["SHA256SUMS.sig"]] = handle.read()
+        with self.assertRaises(release.Failure) as caught:
+            self.run_release()
+        self.assertIn("is not the package of its commit", str(caught.exception.code))
+        self.github.assets.update(good)
+        self.assertFalse(self.run_release()["released"])
+        # A later change of the packaging: v0.1.0 is still checked with the packaging it was built with.
+        with open(os.path.join(self.root, "tools", "package.py")) as handle:
+            source = handle.read()
+        old = 'elif rel == "adapter.yaml":\n            data = stamp(rel, data, version, strict)\n'
+        self.assertIn(old, source)
+        self.merge("fix: a line more in the packaged manifest", {"tools/package.py": source.replace(
+            old, old.replace("strict)\n", 'strict) + b"# packaged\\n"\n'))})
+        self.assertEqual("0.1.1", self.run_release()["version"])
+        self.assertIn("the release v0.1.0 verified: its signature, its digest, the package of %s" % sha, self.lines)
+
+    def test_a_file_of_the_program_must_be_listed(self):
+        self.run_release()
+        sha = self.merge("feat: a module", {"demo/extra.py": "EXTRA = 1\n"})
+        with self.assertRaises(release.Failure) as caught:
+            self.run_release()
+        self.assertIn("adapter.yaml does not list demo/extra.py: the package would leave them out",
+                      str(caught.exception.code))
+        with self.assertRaises(SystemExit) as caught:
+            package.build(os.path.join(self.tmp, "dist"), "0.1.1", read=release.tree(self.root, sha))
+        self.assertIn("adapter.yaml does not list demo/extra.py", str(caught.exception.code))
+        self.assertEqual(["v0.1.0"], self.github.published())
+        self.merge("chore: list the module", {"adapter.yaml": MANIFEST.replace(
+            "  - path: demo/__init__.py\n", "  - path: demo/__init__.py\n  - path: demo/extra.py\n")})
+        self.assertEqual("0.1.1", self.run_release()["version"])
+        self.assertEqual("EXTRA = 1\n", self.package_of("v0.1.1")["demo/extra.py"])
 
     def test_a_tag_without_its_release_on_the_commit_is_completed(self):
         self.run_release()

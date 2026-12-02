@@ -27,12 +27,15 @@ stops half way leaves a draft at most, which the next run deletes; a published r
 
 import argparse
 import hashlib
+import importlib.util
+import io
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import urllib.error
@@ -129,6 +132,7 @@ def tree(root, commit):
 
 
 _INPUTS = {}
+_UNLISTED = {}
 
 
 def inputs(root, commit):
@@ -146,6 +150,11 @@ def inputs(root, commit):
         for rel, mode, data in package.contents(read, package.PLACEHOLDER, strict=False):
             if rel not in DOCS:
                 out[rel] = (mode, hashlib.sha256(data).hexdigest())
+        # A file of the program adapter.yaml does not list is an input too: its change is seen, and plan() fails on it.
+        for rel in package.unlisted(read.paths, read("adapter.yaml")[1].decode("utf-8")):
+            mode, data = read(rel)
+            out[rel] = (mode, hashlib.sha256(data).hexdigest())
+            _UNLISTED.setdefault(commit, []).append(rel)
     for rel in PACKAGING:
         if rel in read.paths:
             mode, data = read(rel)
@@ -234,6 +243,10 @@ def plan(root, head, last):
     """What releasing head after the release last = (version, commit) or None makes."""
     old = last[1] if last else None
     paths = changed(root, old, head)
+    missing = _UNLISTED.get(git(root, "rev-parse", head))
+    if missing:
+        raise Failure("adapter.yaml does not list %s: the package would leave them out; add each to its `files`"
+                      % ", ".join(missing))
     if not paths:
         return {"due": False, "changed": [], "commits": []}
     found = [(sha, subject) + level(subject, body) for sha, subject, body in commits(root, old, head, paths)]
@@ -418,6 +431,28 @@ def sign(directory, key):
         raise Failure("signing SHA256SUMS failed (is RELEASE_SIGNING_KEY the key of allowed_signers?)")
 
 
+def packager(root, commit, work):
+    """The tools/package.py of a commit, loaded: the build that made its release."""
+    path = os.path.join(work, "package_%s.py" % commit)
+    with open(path, "wb") as handle:
+        handle.write(git(root, "show", "%s:%s" % (commit, PACKAGING[0]), raw=True))
+    spec = importlib.util.spec_from_file_location("package_%s" % commit, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def unpack(data, top):
+    """{path: (mode, bytes)} of a package's archive, its top directory `top`."""
+    out = {}
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+        for member in tar.getmembers():
+            if not member.isfile() or not member.name.startswith(top + "/"):
+                raise ValueError("%s: not a file below %s" % (member.name, top))
+            out[member.name[len(top) + 1:]] = (member.mode & 0o777, tar.extractfile(member).read())
+    return out
+
+
 def same(published, built, names):
     for name in names:
         if published.get(name) != built[name]:
@@ -460,6 +495,7 @@ class Release:
             if missing:
                 raise Failure("the release v%s lacks %s: a published release is never changed; an owner decides "
                               "(README.md, \"Releases\")" % (version, ", ".join(missing)))
+            self.verify_published(version, item, at)
             last = (version, at)
             if last[1] == sha:
                 self.say("%s is released as v%s: nothing to do" % (sha, version))
@@ -486,6 +522,48 @@ class Release:
                           "CI, or fix main)" % (sha, self.ci or "missing (no run)", result["version"]))
         version = self.free(result["version"], sha, published)
         return self.publish(name, version, result)
+
+    def verify_published(self, version, item, at):
+        """Downloads the last published release and checks it, so a run stopped after publishing leaves nothing
+        unchecked: SHA256SUMS signed by the key of allowed_signers at its commit, the archive's digest in it, and the
+        archive's files those of its commit, read again with that commit's own tools/package.py (a later change of the
+        packaging or of the changelog's wording does not make an older release fail; CHANGELOG.md is checked for the
+        version's entry only)."""
+        root = self.root
+        manifest = git(root, "show", "%s:adapter.yaml" % at)
+        names = assets_of(package.program(manifest), version)
+        files = {asset["name"]: self.github.download(asset) for asset in item["assets"] if asset["name"] in names}
+        if any(files.get(name) is None for name in names):
+            raise Failure("the release v%s's files could not be downloaded" % version)
+        archive = names[0]
+        sums = files["SHA256SUMS"].decode("utf-8", "replace").splitlines()
+        if "%s  %s" % (hashlib.sha256(files[archive]).hexdigest(), archive) not in sums:
+            raise Failure("the release v%s's %s is not the one its SHA256SUMS names: a published release is never "
+                          "changed; an owner decides (README.md, \"Releases\")" % (version, archive))
+        work = tempfile.mkdtemp(prefix="release-check-")
+        try:
+            for name in names:
+                with open(os.path.join(work, name), "wb") as handle:
+                    handle.write(files[name])
+            verify_signature(work, git(root, "show", "%s:allowed_signers" % at))
+            if package.MANIFEST_LINES[0].search(manifest).group(2) != package.PLACEHOLDER:
+                self.say("the release v%s (built before the automatic releases): its signature and digest verified"
+                         % version)
+                return
+            again = packager(root, at, work).contents(tree(root, at), version)
+            built = {rel: (mode, data) for rel, mode, data in again}
+            try:
+                found = unpack(files[archive], archive[:-len(".tar.gz")])
+            except (tarfile.TarError, OSError, EOFError, ValueError) as exc:
+                found = {"": (0, str(exc).encode())}
+            log = found.pop("CHANGELOG.md", (0, b""))
+            built.pop("CHANGELOG.md", None)
+            if found != built or ("\n## %s " % version).encode() not in log[1]:
+                raise Failure("the release v%s's %s is not the package of its commit %s: a published release is "
+                              "never changed; an owner decides (README.md, \"Releases\")" % (version, archive, at))
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        self.say("the release v%s verified: its signature, its digest, the package of %s" % (version, at))
 
     def free(self, version, sha, published):
         """The version, or the next patch while it is taken (its tag exists elsewhere, or a release has it)."""

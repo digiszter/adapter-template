@@ -18,6 +18,7 @@ import hashlib
 import io
 import os
 import re
+import subprocess
 import sys
 import tarfile
 
@@ -34,6 +35,23 @@ PROGRAM_LINE = re.compile(r'^(VERSION = ")([^"]*)(")$', re.M)
 def listed(manifest):
     """The files adapter.yaml lists (the same reading as sos-adapter's: `  - path: `)."""
     return re.findall(r"^  - path: (.*)$", manifest, re.M)
+
+
+def unlisted(paths, manifest):
+    """The files of paths that are the program's but adapter.yaml does not list, so the package would leave them out:
+    those in (or below) the directory of a listed file, and the Python files at the top."""
+    names = set(listed(manifest)) | {"adapter.yaml"}
+    dirs = {os.path.dirname(rel) for rel in names} - {""}
+    return sorted(rel for rel in paths
+                  if rel not in names and "__pycache__" not in rel.split("/") and not rel.endswith(".pyc")
+                  and (any(rel.startswith(d + "/") for d in dirs) or ("/" not in rel and rel.endswith(".py"))))
+
+
+def check_listed(paths, manifest):
+    missing = unlisted(paths, manifest)
+    if missing:
+        raise SystemExit("adapter.yaml does not list %s: the package would leave them out; add each to its `files`"
+                         % ", ".join(missing))
 
 
 def program(manifest):
@@ -61,8 +79,11 @@ def stamp(rel, data, version, strict=True):
 
 def contents(read, version, changelog=None, strict=True):
     """[(path, mode, bytes)] of the package, sorted: read(path) -> (mode, bytes) reads the tree (a checkout or a
-    commit). The program's version line must be in exactly one listed file."""
+    commit; read.paths: the tree's files). The program's version line must be in exactly one listed file, and every
+    file of the program must be listed (strict)."""
     manifest = read("adapter.yaml")[1].decode("utf-8")
+    if strict and getattr(read, "paths", None) is not None:
+        check_listed(read.paths, manifest)
     out = []
     versioned = []
     for rel in sorted(set(["adapter.yaml"] + listed(manifest))):
@@ -87,7 +108,23 @@ def checkout(root):
         with open(path, "rb") as handle:
             data = handle.read()
         return (0o755 if os.access(path, os.X_OK) else 0o644), data
+    read.paths = tracked(root)
     return read
+
+
+def tracked(root):
+    """The checkout's files: git's, else every file but .git's."""
+    try:
+        out = subprocess.run(["git", "ls-files", "-z"], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             check=True).stdout.decode("utf-8")
+        names = [name for name in out.split("\0") if name]
+    except (OSError, subprocess.CalledProcessError):
+        names = []
+    if not names:
+        for base, dirs, files in os.walk(root):
+            dirs[:] = [d for d in dirs if d != ".git"]
+            names += [os.path.relpath(os.path.join(base, f), root) for f in files]
+    return [name for name in names if os.path.isfile(os.path.join(root, name))]
 
 
 def sha256_file(path):

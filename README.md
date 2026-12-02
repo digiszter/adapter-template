@@ -128,7 +128,9 @@ Below 1.0.0 a breaking change raises the minor and anything else the patch (0.y.
 breaking change is what needs the installation to act: a renamed or a new required setting, another function or
 contract major, a state format an old release cannot read. `adapter.yaml` sets a floor: a new required setting, a
 state format one side cannot read, a function dropped or of another major is a breaking change whatever the commits
-say, and `./ci.sh` fails on the pull request until a commit declares it. The first release is 0.1.0. `./ci.sh` prints
+say, and `./ci.sh` fails on the pull request until a commit declares it. A file of the program `adapter.yaml` does
+not list (in the directory of a listed file, or a Python file at the top) would be left out of the package: `./ci.sh`,
+the build and the release run fail on it until it is listed. The first release is 0.1.0. `./ci.sh` prints
 what merging the checkout's HEAD releases (`tools/release.py plan`). Several changes released together are one pull
 request (or merges in a row: a run releases everything merged before it).
 
@@ -138,7 +140,10 @@ commits), `SHA256SUMS` signed with the repository's release key (an SSH key; its
 secret, its public half is `allowed_signers`), a draft GitHub Release with the three files, the files downloaded and
 compared, then the release published (GitHub makes the tag `vX.Y.Z` on the commit only then), downloaded and compared
 once more, the tag checked. A run that stopped half way leaves at most a draft, which the next run (a rerun, the next
-push, the daily run) deletes before it makes the release. A version is released once: one whose tag exists is never
+push, the daily run) deletes before it makes the release. Every run first downloads the last published release and
+checks it (the signature, the digest, the archive's files against its commit's, read with that commit's own
+`tools/package.py`), so a run stopped after publishing
+leaves nothing unchecked; a release that does not verify fails every run until an owner decides. A version is released once: one whose tag exists is never
 made again, a published release is never changed (and, with the repository's immutable releases on, cannot be). A
 commit that needs a release but whose CI failed fails the release run. `sos-adapter` checks the signature against the
 host's copy of `allowed_signers` and the archive against the pinned digest. Check a release by hand:
