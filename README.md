@@ -46,9 +46,18 @@ run holds the lock.
 
 ### Against a School OS developer host
 
-A School OS developer host (`bin/dev up`, from the host's own release) binds `core.printers/dev` and serves the
-protocol at `https://localhost:8443/api/integration/v1/core.printers/dev`; it writes its CA and the binding's synthetic
-token into `.dev/` (ignored by git):
+The School OS developer host is a local School OS with a synthetic school: a private container image, pinned by
+digest in `dev/host.lock`, started by `bin/dev` (both from the developer host's release; Docker with Compose v2). An
+account that may read the image's repository logs in to its registry once, with the GitHub CLI's own token:
+
+```sh
+gh auth refresh -h github.com -s read:packages
+gh auth token | docker login ghcr.io -u "$(gh api user --jq .login)" --password-stdin
+bin/dev up          # bin/dev status, logs, contracts, down, reset; bin/dev help
+```
+
+It binds `core.printers/dev` and serves the protocol at `https://localhost:8443/api/integration/v1/core.printers/dev`;
+it writes its CA and the binding's synthetic token into `.dev/` (ignored by git):
 
 ```sh
 SOS_URL=https://localhost:8443 SOS_INSTANCE=dev SOS_TOKEN="$(cat .dev/credentials/core.printers.dev.token)" \
