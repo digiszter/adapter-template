@@ -255,6 +255,16 @@ def received():
         return [json.loads(line)["message"] for line in handle]
 
 
+def holds(before, text):
+    """What the mock School OS holds after a run: at least the 3 measurements of a new minute on top of what it held
+    before, each once. At least, not exactly: the timer may start a run of its own during the trial (on a host booted
+    a minute or two before, its OnBootSec ends then), which reads the minute it runs in and sends that one too."""
+    ids = [m["id"] for m in received()]
+    check(len(ids) >= before + 3 and len(set(ids)) == len(ids),
+          "the mock School OS holds %d messages, none twice: %s (it held %d)" % (len(ids), text, before))
+    return len(ids)
+
+
 def start_run(text):
     """One run of the service (what the timer starts), waited for: its status.json. The timer may have started a run
     of its own just before (on a host booted long ago its OnBootSec is already over), so what School OS received is
@@ -341,7 +351,7 @@ def steps(cli, allowed, a, b, ca, github):
     check(active(TIMER) == "active", "the timer runs")
     out = start_run("a run of %s sent every measurement" % a["version"])
     check(out["version"] == a["version"], "the last run was %s's" % a["version"])
-    check(len(received()) == 3, "the mock School OS holds 3 messages")
+    held = holds(0, "the measurements of %s" % a["version"])
     owner = os.stat(os.path.realpath(STATE)).st_uid
     check(owner != 0, "the adapter ran as a dynamic user (uid %d), not as root" % owner)
     run(SBIN, INSTANCE, "status")
@@ -355,7 +365,7 @@ def steps(cli, allowed, a, b, ca, github):
     next_minute()
     out = start_run("a run of %s sent the new measurements" % b["version"])
     check(out["version"] == b["version"], "the last run was %s's" % b["version"])
-    check(len(received()) == 6, "the mock School OS holds 6 messages: 3 new ones from %s" % b["version"])
+    held = holds(held, "the new measurements of %s" % b["version"])
 
     step("roll back to %s; the state is kept" % a["version"])
     run(SBIN, INSTANCE, "rollback")
@@ -363,7 +373,7 @@ def steps(cli, allowed, a, b, ca, github):
     next_minute()
     out = start_run("a run of %s after the rollback" % a["version"])
     check(out["version"] == a["version"], "the last run was %s's" % a["version"])
-    check(len(set(m["id"] for m in received())) == 9, "School OS holds 9 measurements, none twice")
+    holds(held, "the new measurements of %s after the rollback" % a["version"])
     run(SBIN, INSTANCE, "status")
     run(SBIN, INSTANCE, "logs", "-n", "8")
 
