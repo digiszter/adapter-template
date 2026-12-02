@@ -378,9 +378,11 @@ def clean_host(released):
     placed for it (/etc/sos-adapter/github-token, root, 0600, the only file there). Returns the token or None."""
     if not os.path.lexists("/etc/sos-adapter") and not os.path.lexists("/opt/sos-adapter"):
         return None
-    if os.path.lexists("/opt/sos-adapter") or not released:
-        raise SystemExit("sos-adapter is installed here already: the trial needs a clean host%s"
-                         % ("" if released else " (a read token in %s is for --released only)" % READ_TOKEN))
+    if os.path.lexists("/opt/sos-adapter"):
+        raise SystemExit("sos-adapter is installed here already: the trial needs a clean host")
+    if not released:
+        raise SystemExit("/etc/sos-adapter exists: the trial needs a clean host (a read token in %s is for --released "
+                         "only)" % READ_TOKEN)
     folder = os.lstat("/etc/sos-adapter")
     if not stat.S_ISDIR(folder.st_mode) or folder.st_uid != 0 or folder.st_mode & 0o022 \
             or os.listdir("/etc/sos-adapter") != [os.path.basename(READ_TOKEN)]:
