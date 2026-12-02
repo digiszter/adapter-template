@@ -1,11 +1,14 @@
-# A release is made by a push to main whose VERSION has no GitHub Release yet: a merged pull request that bumps VERSION,
-# the program's __init__.py, adapter.yaml and the first CHANGELOG.md entry to X.Y.Z. The run builds the package with ./ci.sh dist (the
-# check runs once more, on Python 3.8), signs SHA256SUMS with the release key (an SSH signature, namespace "file",
+# A release is made by a push to main whose VERSION has no GitHub Release yet and whose CHANGELOG.md heading for it
+# carries the release's date (`## X.Y.Z — YYYY-MM-DD`): a merged pull request that bumps VERSION, the program's
+# __init__.py, adapter.yaml and the first CHANGELOG.md entry to X.Y.Z, or one that dates that entry later. An entry
+# without a date (`## X.Y.Z — unreleased`) releases nothing. The run builds the package with ./ci.sh dist (the check
+# runs once more, on Python 3.8), signs SHA256SUMS with the release key (an SSH signature, namespace "file",
 # principal: the one key of allowed_signers), creates the tag vX.Y.Z on that commit with its own token and publishes
 # the GitHub Release with the package ./ci.sh dist made (<program>-X.Y.Z.tar.gz), SHA256SUMS and SHA256SUMS.sig. The
-# workflow names no adapter: tools/new_adapter.py leaves it as it is. Pushing the tag vX.Y.Z of a
-# commit on main by hand releases the same way. A version is released once and never replaced: a run whose version
-# already has a release does nothing, and a tag of that version on another commit fails the run. README.md, "Releases".
+# workflow names no adapter, so a repository made from the template keeps it as it is. Pushing the tag vX.Y.Z of a
+# commit on main by hand releases the same way (an undated entry fails that run). A version is released once and never
+# replaced: a run whose version already has a release does nothing, and a tag of that version on another commit fails
+# the run. README.md, "Releases".
 name: release
 
 on:
@@ -28,7 +31,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: a version without a release
+      - name: a dated version without a release
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -37,6 +40,20 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "the tag $GITHUB_REF_NAME is not v$version"; exit 1; }
             git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "$GITHUB_SHA is not on main"; exit 1; }
+          fi
+          # The release's date in its CHANGELOG.md heading, `## X.Y.Z — YYYY-MM-DD`: without one (`— unreleased`) the
+          # version waits for the pull request that dates it.
+          day=$(awk -v v="$version" '$1 == "##" && $2 == v { if (NF == 4 && $3 == "—") print $4; exit }' CHANGELOG.md)
+          if ! printf '%s\n' "$day" | grep -Eqx '[0-9]{4}-[0-9]{2}-[0-9]{2}' \
+              || [ "$(date -u -d "$day" +%F 2>/dev/null)" != "$day" ]; then
+            heading=$(grep -m1 "^## $version " CHANGELOG.md || true)
+            if [ "$GITHUB_REF_TYPE" = tag ]; then
+              echo "the tag v$version: CHANGELOG.md's heading for $version has no date (${heading:-none})"
+              exit 1
+            fi
+            echo "CHANGELOG.md's heading for $version has no date (${heading:-none}): not released yet"
+            printf 'version=%s\nrelease=no\n' "$version" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           code=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
             "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/v$version")

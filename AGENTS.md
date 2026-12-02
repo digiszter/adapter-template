@@ -45,11 +45,13 @@ machine or container (docs/sos-adapter-trial.md); CI runs it on its runner.
 ## Releases
 
 A release is a merged pull request that raises the version in `VERSION`, `example_push/__init__.py`, `adapter.yaml`
-(`version` and `check.expect`) and a new first entry of `CHANGELOG.md`; `.github/workflows/release.yml` builds, signs,
-tags and publishes it with no manual step. A version is released once and never replaced. Semantic Versioning: a fix
-is a patch, a new optional behaviour a minor, a change that needs the installation to act (a renamed setting, a new
-required one, another function or contract major, a state format an old release cannot read) a major. The signing key
-lives only in the `RELEASE_SIGNING_KEY` secret; never ask for it, print it or copy it.
+(`version` and `check.expect`) and a new first entry of `CHANGELOG.md` whose heading carries the release's date
+(`## X.Y.Z — YYYY-MM-DD`); `.github/workflows/release.yml` builds, signs, tags and publishes it with no manual step.
+A heading `## X.Y.Z — unreleased` releases nothing: a later pull request that dates it makes the release. A version
+is released once and never replaced. Semantic Versioning: a fix is a patch, a new optional behaviour a minor, a change
+that needs the installation to act (a renamed setting, a new required one, another function or contract major, a
+state format an old release cannot read) a major. The signing key lives only in the `RELEASE_SIGNING_KEY` secret;
+never ask for it, print it or copy it.
 
 ## Commits and pull requests
 

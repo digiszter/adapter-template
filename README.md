@@ -112,12 +112,14 @@ outputs: [docs/sos-adapter-trial.md](docs/sos-adapter-trial.md).
 ## Releases
 
 Semantic Versioning, one version in `VERSION`, `example_push/__init__.py`, `adapter.yaml` (`version`, `check.expect`)
-and the first entry of `CHANGELOG.md` (`./ci.sh` checks them). A merged change of `VERSION` is released by
-`.github/workflows/release.yml` with no manual step: the check, the package (`./ci.sh dist`: a reproducible archive of
-`adapter.yaml` and the files it lists), `SHA256SUMS` signed with the repository's release key (an SSH key; its only
-copy is the `RELEASE_SIGNING_KEY` secret, its public half is `allowed_signers`), the tag `vX.Y.Z` and the GitHub
-Release with the three files. `sos-adapter` checks the signature against the host's copy of `allowed_signers` and the
-archive against the pinned digest. Check a release by hand:
+and the first entry of `CHANGELOG.md` (`./ci.sh` checks them). The entry's heading says whether it is released:
+`## X.Y.Z — YYYY-MM-DD` (the release's date) or `## X.Y.Z — unreleased`. A push to `main` whose `VERSION` has no GitHub
+Release yet and whose heading is dated is released by `.github/workflows/release.yml` with no manual step; an
+`unreleased` heading releases nothing, until a change dates it. The release: the check, the package (`./ci.sh dist`:
+a reproducible archive of `adapter.yaml` and the files it lists), `SHA256SUMS` signed with the repository's release
+key (an SSH key; its only copy is the `RELEASE_SIGNING_KEY` secret, its public half is `allowed_signers`), the tag
+`vX.Y.Z` and the GitHub Release with the three files. `sos-adapter` checks the signature against the host's copy of
+`allowed_signers` and the archive against the pinned digest. Check a release by hand:
 
 ```sh
 ssh-keygen -Y verify -f allowed_signers -I release@adapter-template -n file -s SHA256SUMS.sig < SHA256SUMS

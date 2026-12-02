@@ -1,4 +1,4 @@
-# Making a new adapter from this template
+# Making a new adapter from the School OS adapter template
 
 1. **The repository.** On GitHub, "Use this template" (or `gh repo create <owner>/<name> --template
    digiszter/adapter-template`). A repository made from a template gets the files only: not the release key, not the
@@ -12,10 +12,13 @@
    ```
 
    It renames the program, its package, units and settings' example, the adapter type (`<vendor>.<function>`), the
-   settings' prefix, the repository and its release principal (`release@<name>`), starts `VERSION` at 0.1.0 and a new
-   `CHANGELOG.md`, and empties `allowed_signers`. It leaves `.github/` as it is: the workflows name no adapter (the
-   release takes its principal from `allowed_signers` and its package from `./ci.sh dist`), so pushing the renamed copy
-   needs no token with the `workflow` scope.
+   settings' prefix, the repository and its release principal (`release@<name>`), makes the README and `AGENTS.md`
+   speak of the new adapter, starts `VERSION` at 0.1.0 and a new `CHANGELOG.md` (`## 0.1.0 — unreleased`), empties
+   `allowed_signers`, and removes itself and its test (`tools/new_adapter.py`, `tests/test_new_adapter.py`): they belong
+   to the template. It leaves the template's name where it means the template: this guide, and the template's example
+   runs in `docs/sos-adapter-trial.md`. It leaves `.github/` as it is: the workflows name no adapter (the release takes
+   its principal from `allowed_signers` and its package from `./ci.sh dist`), so pushing the renamed copy needs no
+   token with the `workflow` scope.
 
 3. **The release key.** One ed25519 SSH key per repository, its private half only in the repository's
    `RELEASE_SIGNING_KEY` secret. Make it in memory and pipe it straight into the secret, so no copy stays:
@@ -49,6 +52,8 @@
    implementation. `./ci.sh` and the release workflow then build the program the language's way, still as a
    reproducible archive of the files `adapter.yaml` lists.
 
-8. **The first release.** Fill in the changelog's first entry with its date and merge: the release workflow publishes
-   `v0.1.0`. Then pin it in the institution's deployment repository and install it with `sos-adapter`
-   (docs/sos-adapter-trial.md).
+8. **The first release.** The release workflow releases a version only when its changelog heading carries a date:
+   while it reads `## 0.1.0 — unreleased`, merges release nothing. Date it (`## 0.1.0 — YYYY-MM-DD`, the day of the
+   release) with its entry filled in and merge: the release workflow publishes `v0.1.0`. Every later release the same
+   way: the version in its four places, its heading dated (README.md, "Releases"). Then pin it in the institution's
+   deployment repository and install it with `sos-adapter` (docs/sos-adapter-trial.md).
