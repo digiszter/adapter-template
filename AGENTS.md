@@ -19,8 +19,10 @@ machine or container (docs/sos-adapter-trial.md); CI runs it on its runner.
 - A message leaves the spool only after `accepted` or `duplicate` for its id; every other answer keeps it.
 - A message id is stable for the same event at the source; a resend must be a `duplicate`, never a second event.
 - Retries are bounded, with a doubling wait, and honour `Retry-After` / `retry_after`.
-- `permanent` is never resent unchanged; `uncertain` is never resent blindly: both go to `failed/` with an alert.
-- An answer for another id, another number of results, a redirect: nothing is acknowledged.
+- `permanent` is never resent unchanged; `uncertain` is never resent blindly: both go to `failed/` with an alert,
+  and a later reading of the same event is not spooled again while it is there.
+- An answer without the contract's `version` (the sender's major), for another id, with another number of results, a
+  redirect: nothing is acknowledged.
 - https only; a redirect is never followed; the token, the vendor's key and a message's content are never logged or
   written to the state.
 - A value the source does not report is left out, never sent as 0.

@@ -3,6 +3,13 @@
 The versions of `example-push` (`VERSION`; Semantic Versioning). A repository made from this template starts its own
 changelog (docs/new-adapter.md).
 
+## 0.1.2 — 2026-12-02
+
+- A `permanent` or `uncertain` message in `failed/` is no longer spooled and sent again when a later run reads the same
+  measurement; it waits for a person.
+- An answer (HTTP 200) without the contract's `version` of the sender's major acknowledges nothing: the messages stay in
+  the spool.
+
 ## 0.1.1 — 2026-12-02
 
 - No change to the program or its package's behaviour.

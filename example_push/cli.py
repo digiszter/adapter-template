@@ -40,7 +40,7 @@ def read_devices(cfg, client, run=None):
 
 
 def collect(cfg, store, run, client):
-    """Read the devices and spool every measurement not yet spooled or acknowledged."""
+    """Read the devices and spool every measurement not yet spooled, failed or acknowledged."""
     try:
         readings = read_devices(cfg, client)
     except VendorError as e:

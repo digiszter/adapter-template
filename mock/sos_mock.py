@@ -18,7 +18,8 @@ on the loopback. The answers, in the order School OS checks:
                otherwise                                                              accepted
 
 The tests drive it in-process (SosMock) and queue faults, one per request: "503" and "429" (with Retry-After),
-"500", "transient", "permanent", "uncertain" (for every message), "wrong-id", "short" (fewer results), "redirect",
+"500", "transient", "permanent", "uncertain" (for every message), "wrong-id", "short" (fewer results), "no-version" and
+"other-version" (an answer without the version or with another major; the messages are stored), "redirect",
 "garbage" (200 that is not JSON), "drop" (the connection closes without an answer), "slow" (waits `delay` s).
 --received writes every accepted message as one JSON line (the trials read it)."""
 
@@ -189,6 +190,10 @@ class SosMock:
                 results.append(result)
         if fault == "short":
             results = results[:-1]
+        if fault == "no-version":
+            return 200, {"results": results}, {}
+        if fault == "other-version":
+            return 200, {"version": "%d.0" % (int(ours[0]) + 1), "results": results}, {}
         return 200, {"version": version, "results": results}, {}
 
     def _record(self, binding, msg):

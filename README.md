@@ -83,8 +83,8 @@ named in brackets:
   wait (`EXAMPLE_FIRST_WAIT`, at most `EXAMPLE_SEND_ATTEMPTS` per run), honouring `Retry-After`; a wait longer than
   `EXAMPLE_MAX_WAIT` ends the run and is kept (`hold.json`) for the next runs.
 - **Never resent unchanged**: a `permanent` or `uncertain` message goes to `failed/` with its reason and an alert; a
-  person checks it (an `uncertain` one may have been applied) and moves it back to `spool/` after fixing the cause. A
-  refusal of the whole request (400, 401, 403, 404, 413, a redirect, an answer for another id) keeps everything, stops
+  person checks it (an `uncertain` one may have been applied) and moves it back to `spool/` after fixing the cause.
+  While it is in `failed/`, a later run that reads the same measurement does not spool it again. A refusal of the whole request (400, 401, 403, 404, 413, a redirect, an answer for another id) keeps everything, stops
   sending and alerts.
 - **Bounded**: the spool holds at most `EXAMPLE_SPOOL_MAX_ITEMS` messages; one older than `EXAMPLE_SPOOL_MAX_AGE_DAYS`
   goes to `failed/`; no acknowledgement for `EXAMPLE_ALERT_HOURS` while messages wait is an alert.
