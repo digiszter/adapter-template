@@ -1,0 +1,35 @@
+{
+  "comment": "Synthetic print accounting data: invented devices and accounts, no real installation. vendor_mock.py serves it; with --live every measurement is the current minute and the counters grow.",
+  "devices": [
+    {"id": "mfp-1", "model": "Example 4000"},
+    {"id": "mfp-2", "model": "Example 2200"},
+    {"id": "lab-printer", "model": "Example 900"}
+  ],
+  "counters": {
+    "mfp-1": {
+      "measured_at": "2026-11-30T07:45:00+01:00",
+      "complete": true,
+      "accounts": [
+        {"account": "1001", "mail": "teacher.one@example.org", "printed": {"mono": 1520, "colour": 88}, "copied": {"mono": 310, "colour": 0}, "scanned": 42},
+        {"account": "1002", "mail": "teacher.two@example.org", "printed": {"mono": 64, "colour": 12}, "copied": {"mono": 5, "colour": 1}, "scanned": 0},
+        {"account": "office", "printed": {"mono": 9800, "colour": 1210}, "copied": {"mono": 4400, "colour": 75}, "scanned": 610},
+        {"account": "guest", "printed": {"mono": 3, "colour": 0}}
+      ]
+    },
+    "mfp-2": {
+      "measured_at": "2026-11-30T07:45:10+01:00",
+      "complete": false,
+      "accounts": [
+        {"account": "1001", "printed": {"mono": 220, "colour": 0}},
+        {"account": "1003", "mail": "teacher.three@example.org", "printed": {"mono": 47, "colour": 3}}
+      ]
+    },
+    "lab-printer": {
+      "measured_at": "2026-11-30T07:45:20+01:00",
+      "complete": true,
+      "accounts": [
+        {"account": "lab", "printed": {"mono": 12004, "colour": 0}, "scanned": null}
+      ]
+    }
+  }
+}

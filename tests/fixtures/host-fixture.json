@@ -1,0 +1,114 @@
+{
+  "messages": [
+    {
+      "data": {
+        "device": "lab-printer",
+        "model": "Example 900",
+        "snapshot": "full",
+        "unit": "pages",
+        "users": [
+          {
+            "id": "lab",
+            "print": {
+              "bw": 12004,
+              "color": 0
+            }
+          }
+        ]
+      },
+      "id": "lab-printer@20261130T064520Z",
+      "occurred_at": "2026-11-30T07:45:20+01:00"
+    },
+    {
+      "data": {
+        "device": "mfp-1",
+        "model": "Example 4000",
+        "snapshot": "full",
+        "unit": "pages",
+        "users": [
+          {
+            "copy": {
+              "bw": 310,
+              "color": 0
+            },
+            "email": "teacher.one@example.org",
+            "id": "1001",
+            "print": {
+              "bw": 1520,
+              "color": 88
+            },
+            "scan": {
+              "total": 42
+            }
+          },
+          {
+            "copy": {
+              "bw": 5,
+              "color": 1
+            },
+            "email": "teacher.two@example.org",
+            "id": "1002",
+            "print": {
+              "bw": 64,
+              "color": 12
+            },
+            "scan": {
+              "total": 0
+            }
+          },
+          {
+            "copy": {
+              "bw": 4400,
+              "color": 75
+            },
+            "id": "office",
+            "print": {
+              "bw": 9800,
+              "color": 1210
+            },
+            "scan": {
+              "total": 610
+            }
+          },
+          {
+            "id": "guest",
+            "print": {
+              "bw": 3,
+              "color": 0
+            }
+          }
+        ]
+      },
+      "id": "mfp-1@20261130T064500Z",
+      "occurred_at": "2026-11-30T07:45:00+01:00"
+    },
+    {
+      "data": {
+        "device": "mfp-2",
+        "model": "Example 2200",
+        "snapshot": "partial",
+        "unit": "pages",
+        "users": [
+          {
+            "id": "1001",
+            "print": {
+              "bw": 220,
+              "color": 0
+            }
+          },
+          {
+            "email": "teacher.three@example.org",
+            "id": "1003",
+            "print": {
+              "bw": 47,
+              "color": 3
+            }
+          }
+        ]
+      },
+      "id": "mfp-2@20261130T064510Z",
+      "occurred_at": "2026-11-30T07:45:10+01:00"
+    }
+  ],
+  "version": "1.0"
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://school-os.example/schemas/integration/v1/error.json",
+  "title": "School OS integration protocol v1: the receiver's answer to a refused request (HTTP 4xx, 5xx)",
+  "description": "The protocol's text gives this body; it has no published schema of its own, so this one is the template's reading of it (protocol/contracts.json: derived).",
+  "type": "object",
+  "required": ["error"],
+  "properties": {
+    "error": {"type": "string"}
+  }
+}

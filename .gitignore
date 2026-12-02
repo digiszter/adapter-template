@@ -1,0 +1,4 @@
+__pycache__/
+/dist/
+# The School OS developer host's local files (bin/dev up writes them: its CA, the synthetic tokens, the contracts)
+/.dev/

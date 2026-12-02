@@ -1,0 +1,62 @@
+# The adapter's check on every pull request and on main: ./ci.sh (the version, the schemas, the tests, the host
+# fixture) on Python 3.8, the oldest one supported (e.g. Ubuntu 20.04), and on a current Python 3, which also checks
+# the schemas against the reference JSON Schema implementation, the package with the pinned sos-adapter itself, builds
+# the release package and lints the shell scripts; and the host trial: sos-adapter installs, updates and rolls back
+# the adapter on the runner (root, a real systemd). A tag runs release.yml only. Every action is pinned to a commit.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: check (Python ${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ['3.8', '3.x']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: shellcheck
+        if: matrix.python == '3.x'
+        run: shellcheck ci.sh
+      - name: the reference JSON Schema implementation and the pinned sos-adapter
+        if: matrix.python == '3.x'
+        run: |
+          python3 -m pip install --disable-pip-version-check --no-cache-dir -r requirements-ci.txt
+          echo "SOS_ADAPTER=$(python3 tests/trial/sos_adapter.py "$RUNNER_TEMP/sos-adapter")" >> "$GITHUB_ENV"
+      - name: ./ci.sh
+        env:
+          PACKAGE: ${{ matrix.python == '3.x' && 'yes' || '' }}
+        run: |
+          if [ -n "$PACKAGE" ]; then
+            ./ci.sh dist "$RUNNER_TEMP/dist"
+          else
+            ./ci.sh
+          fi
+
+  host-trial:
+    name: host trial (sos-adapter, root, real systemd)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: tests/trial/host_trial.py
+        run: sudo /usr/bin/python3 -B tests/trial/host_trial.py

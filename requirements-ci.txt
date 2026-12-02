@@ -1,0 +1,5 @@
+# CI only (the current-Python job): the protocol's schemas, examples and the mock's small validator are checked against
+# the reference JSON Schema implementation too. The adapter itself uses the standard library only.
+jsonschema==4.26.0
+# the date-time format checker of jsonschema
+rfc3339-validator==0.1.4

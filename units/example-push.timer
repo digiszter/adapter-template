@@ -1,0 +1,13 @@
+[Unit]
+Description=example-push @INSTANCE@: a run every fifteen minutes
+
+[Timer]
+# A new measurement reaches School OS within about fifteen minutes; what could not be sent waits in the spool for the
+# next run. A run still going when the next is due delays it. Another schedule: a drop-in on the host (systemctl edit
+# sos-<instance>_example-push.timer), which an update keeps.
+OnBootSec=2min
+OnUnitActiveSec=15min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

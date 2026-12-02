@@ -1,0 +1,50 @@
+# The package manifest of example-push for sos-adapter (schema sos-adapter/adapter/v1): what the package holds, what
+# it needs, its units and its settings. sos-adapter installs, updates and rolls it back; docs/sos-adapter-trial.md.
+schema: sos-adapter/adapter/v1
+adapter: example.printers
+version: 0.1.0
+description: "Synthetic print accounting counters, pushed to School OS (the adapter template's reference adapter)"
+compatibility:
+  cli:
+    min: 0.2.1
+    below: 1.0.0
+  api:
+    - function: core.printers
+      version: "1.0"
+runtime:
+  python: "3.8"
+files:
+  - path: example-push.py
+    mode: "0755"
+  - path: example_push/__init__.py
+  - path: example_push/cli.py
+  - path: example_push/config.py
+  - path: example_push/delivery.py
+  - path: example_push/log.py
+  - path: example_push/messages.py
+  - path: example_push/protocol.py
+  - path: example_push/store.py
+  - path: example_push/vendor.py
+  - path: units/example-push.service
+  - path: units/example-push.timer
+  - path: example-push.env.example
+  - path: README.md
+  - path: CHANGELOG.md
+  - path: LICENSE
+check:
+  argv: ["{release}/example-push.py", --version]
+  expect: example-push 0.1.0
+units:
+  - name: example-push.service
+    file: units/example-push.service
+  - name: example-push.timer
+    file: units/example-push.timer
+    enable: true
+config:
+  example: example-push.env.example
+  required: [SOS_URL, SOS_INSTANCE, SOS_TOKEN, EXAMPLE_URL, EXAMPLE_API_KEY]
+  secrets: [SOS_TOKEN, EXAMPLE_API_KEY]
+state:
+  version: 1
+  reads: [1]
+  stop_timeout: 300

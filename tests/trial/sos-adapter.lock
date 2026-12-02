@@ -1,0 +1,5 @@
+# The sos-adapter release the host trial installs (its CLI, from its public GitHub release, checked against this
+# digest and the release key in sos-adapter.allowed_signers) and the package test checks the manifest with.
+repository=digiszter/sos-adapter
+version=0.2.1
+digest=sha256:da65426faca27d9daff1782b018e693ca24cf7ed0274c2f30a44e732c430bfcc
