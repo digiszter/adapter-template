@@ -222,7 +222,9 @@ def received():
 
 
 def start_run(text):
-    """One run of the service (what the timer starts), waited for: its status.json."""
+    """One run of the service (what the timer starts), waited for: its status.json. The timer may have started a run
+    of its own just before (on a host booted long ago its OnBootSec is already over), so what School OS received is
+    counted at the mock, not in the last run's status."""
     run("systemctl", "start", SERVICE)
     out = status()
     print("status.json: version %s, read %d, spooled %d, sent %s, spool %d, failed %d, alerts %s"
@@ -303,8 +305,8 @@ def steps(cli, allowed, a, b, ca, github):
     run(SBIN, INSTANCE, "install")
     run(SBIN, INSTANCE, "validate")
     check(active(TIMER) == "active", "the timer runs")
-    first = start_run("a run of %s sent every measurement" % a["version"])
-    check(first["version"] == a["version"] and first["sent"]["accepted"] == 3, "School OS accepted 3 measurements")
+    out = start_run("a run of %s sent every measurement" % a["version"])
+    check(out["version"] == a["version"], "the last run was %s's" % a["version"])
     check(len(received()) == 3, "the mock School OS holds 3 messages")
     owner = os.stat(os.path.realpath(STATE)).st_uid
     check(owner != 0, "the adapter ran as a dynamic user (uid %d), not as root" % owner)
@@ -318,15 +320,15 @@ def steps(cli, allowed, a, b, ca, github):
     check(current() == b["version"], "%s is active" % b["version"])
     next_minute()
     out = start_run("a run of %s sent the new measurements" % b["version"])
-    check(out["version"] == b["version"] and out["sent"]["accepted"] == 3, "%s sent 3 new measurements" % b["version"])
-    check(len(received()) == 6, "the mock School OS holds 6 messages")
+    check(out["version"] == b["version"], "the last run was %s's" % b["version"])
+    check(len(received()) == 6, "the mock School OS holds 6 messages: 3 new ones from %s" % b["version"])
 
     step("roll back to %s; the state is kept" % a["version"])
     run(SBIN, INSTANCE, "rollback")
     check(current() == a["version"], "%s is active again" % a["version"])
     next_minute()
     out = start_run("a run of %s after the rollback" % a["version"])
-    check(out["version"] == a["version"] and out["sent"]["accepted"] == 3, "%s sent 3 new measurements" % a["version"])
+    check(out["version"] == a["version"], "the last run was %s's" % a["version"])
     check(len(set(m["id"] for m in received())) == 9, "School OS holds 9 measurements, none twice")
     run(SBIN, INSTANCE, "status")
     run(SBIN, INSTANCE, "logs", "-n", "8")
