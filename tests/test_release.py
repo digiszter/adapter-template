@@ -354,6 +354,12 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn("v0.1.1 is taken (its tag is on %s): never made again; the next patch" % other, self.lines)
         self.assertEqual((other, sha), (self.github.tag("v0.1.1"), self.github.tag("v0.1.2")))
         self.assertEqual(before, self.github.files("v0.1.0"))
+        # The changelog lists the releases only: not the tag made by hand, nor a tag on an older commit.
+        text = self.package_of("v0.1.2")["CHANGELOG.md"]
+        self.assertIn("## 0.1.2 — 2026-01-02\n\n### Fixes\n\n- one\n", text)
+        self.assertNotIn("## 0.1.1 ", text)
+        git(self.root, "tag", "v0.1.3", other)
+        self.assertNotIn("## 0.1.3 ", release.changelog(self.root, sha, "0.1.4"))
         # A published release's files and fields cannot be changed (immutable), and the run never tries.
         github = release.GitHub(self.github.url, "o/r", "synthetic-token")
         item = [item for item in self.github.releases if item["tag_name"] == "v0.1.0"][0]

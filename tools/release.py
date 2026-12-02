@@ -247,14 +247,19 @@ def plan(root, head, last):
 
 # The changelog --------------------------------------------------------------------------------------------------------
 
-def release_tags(root, head):
-    """[(version, commit)] of the tags vX.Y.Z in head's history, oldest first."""
-    out = []
+def release_tags(root, head, released=None):
+    """[(version, commit)] of the tags vX.Y.Z in head's history, oldest first: only those of `released` (versions)
+    when given, and each on a descendant of the one before (a tag on an older commit is no release of it)."""
+    tags = []
     for name in git(root, "tag", "--list", "v*", "--merged", head).split():
         match = TAG.match(name)
-        if match:
-            out.append((tuple(int(n) for n in match.groups()), git(root, "rev-list", "-n", "1", name)))
-    return sorted(out)
+        if match and (released is None or name[1:] in released):
+            tags.append((tuple(int(n) for n in match.groups()), git(root, "rev-list", "-n", "1", name)))
+    out = []
+    for number, commit in sorted(tags):
+        if not out or ok(root, "merge-base", "--is-ancestor", out[-1][1], commit):
+            out.append((number, commit))
+    return out
 
 
 def day(root, commit):
@@ -274,15 +279,16 @@ def entry(version, date, paths, found):
     return "\n".join(lines)
 
 
-def changelog(root, head, version):
+def changelog(root, head, version, released=None):
     """CHANGELOG.md of `version` released from head: the checkout's heading and its entries written before the
-    releases were automatic, below them every release after those, generated from the history."""
+    releases were automatic, below them every release after those (of `released`, when given), generated from the
+    history."""
     text = git(root, "show", "%s:CHANGELOG.md" % head)
     at = text.find("\n## ")
     heading, kept = (text, "") if at < 0 else (text[:at + 1], text[at + 1:])
     newest = re.match(r"## (\d+\.\d+\.\d+) ", kept)
     newest = parse(newest.group(1)) if newest else None
-    releases = [item for item in release_tags(root, head) if item[0] < parse(version)]
+    releases = [item for item in release_tags(root, head, released) if item[0] < parse(version)]
     releases.append((parse(version), git(root, "rev-parse", head)))
     entries = []
     previous = None
@@ -440,6 +446,7 @@ class Release:
             raise Failure("%s is not a commit of main: only main is released" % sha)
         name = package.program(git(root, "show", "%s:adapter.yaml" % sha))
         published = self.published()
+        self.released = {show(number) for number, _ in published}
         last = None
         if published:
             number, item = published[0]
@@ -499,7 +506,7 @@ class Release:
         principal(allowed)
         work = tempfile.mkdtemp(prefix="release-")
         try:
-            text = changelog(root, sha, version)
+            text = changelog(root, sha, version, self.released)
             dist = os.path.join(work, "dist")
             # The package of the commit itself, whatever the working tree holds.
             package.build(dist, version, text.encode("utf-8"), read=tree(root, sha))
