@@ -16,6 +16,7 @@ send() turns the answer into per-message outcomes or raises:
 
 import http.client
 import json
+import re
 import socket
 import ssl
 import urllib.error
@@ -99,7 +100,12 @@ def send(cfg, messages, transport=None):
     status, body, retry = post(cfg, {"version": FUNCTION_VERSION, "messages": messages}, transport)
     error = body.get("error") if isinstance(body, dict) and isinstance(body.get("error"), str) else ""
     if status == 200:
-        results = body.get("results") if isinstance(body, dict) else None
+        version = body.get("version") if isinstance(body, dict) else None
+        if not isinstance(version, str) or not re.match(r"^[0-9]+\.[0-9]+$", version) \
+                or version.split(".")[0] != FUNCTION_VERSION.split(".")[0]:
+            # not the contract's answer: it acknowledges nothing
+            raise Transient("School OS's answer is not the contract's (no version %s.x)" % FUNCTION_VERSION.split(".")[0])
+        results = body.get("results")
         if not isinstance(results, list) or len(results) != len(messages):
             raise Transient("School OS's answer is not the contract's (no result per message)")
         out = []

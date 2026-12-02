@@ -63,8 +63,8 @@ A 200 answer (`schemas/response.schema.json`): `{"version": "1.0", "results": [{
 | `permanent` | never as it is (not the function's schema, a time in the future …) | never resends it unchanged; alerts |
 | `uncertain` | the receiver does not know whether it was applied | does not resend it blindly; a person reconciles it |
 
-An answer that is not this (another number of results, a result for another id, an unknown outcome) acknowledges
-nothing: keep every message.
+An answer that is not this (no `version` of the sender's major, another number of results, a result for another id, an
+unknown outcome) acknowledges nothing: keep every message.
 
 ## The sender's duties
 

@@ -89,9 +89,12 @@ class DeliveryTest(AdapterTest):
                 self.assertEqual(3, len(self.failed()), (self.failed(), self.spool(), self.sos.requests, err))
                 reason = read(os.path.join(self.state, "failed", self.failed()[0][:-5] + ".reason"))
                 self.assertEqual("%s: injected %s\n" % (fault, fault), reason)
-                # never resent by itself
+                # never resent by itself: not by a flush, not when the next run reads the same measurement
                 self.assertEqual(0, self.run_cli("--flush")[0])
+                self.assertEqual(0, self.run_cli()[0])
                 self.assertEqual(1, len(self.sos.requests))
+                self.assertEqual(3, len(self.failed()))
+                self.assertEqual([], self.spool())
 
     def test_refusals_keep_everything_and_alert(self):
         cases = {"wrong token": ("SOS_TOKEN", "not-the-token", "HTTP 403"),
@@ -122,6 +125,21 @@ class DeliveryTest(AdapterTest):
         self.assertEqual(0, code)
         self.assertIn("no result per message", err)
         self.assertEqual(3, len(self.spool()))
+
+    def test_an_answer_without_the_contract_version_acknowledges_nothing(self):
+        for fault in ("no-version", "other-version"):
+            with self.subTest(fault):
+                self.setUp()
+                self.env(EXAMPLE_SEND_ATTEMPTS="1")
+                self.sos.faults = [fault]
+                code, _, err = self.run_cli()
+                self.assertEqual(0, code)
+                self.assertIn("no version 1.x", err)
+                self.assertEqual(3, len(self.spool()))
+                # the next answer is the contract's: the stored messages are duplicates, then they leave the spool
+                self.assertEqual(0, self.run_cli("--flush")[0])
+                self.assertEqual([], self.spool())
+                self.assertEqual(3, len(self.sos.accepted))
 
     def test_batches_are_sent_in_order(self):
         self.env(EXAMPLE_BATCH="2")

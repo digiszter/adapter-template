@@ -144,11 +144,14 @@ class Store:
         return sorted(n for n in os.listdir(self.failed_dir) if n.endswith(".json"))
 
     def holds(self, msg_id):
+        """The message is in the spool or in failed/: a failed one waits for a person, it is never spooled again by
+        itself (a permanent or uncertain message must not be resent unchanged)."""
         suffix = "-%s.json" % _hash(msg_id)
-        return any(n.endswith(suffix) for n in self.items())
+        return any(n.endswith(suffix) for n in self.items() + self.failed())
 
     def add(self, msg):
-        """Spool a message (once: an id already spooled is left as it is). Returns False if it was there already."""
+        """Spool a message (once: an id already spooled or failed is left as it is). Returns False if it was there
+        already."""
         if self.holds(msg["id"]):
             return False
         if len(self.items()) >= self.max_items:
