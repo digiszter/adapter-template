@@ -129,8 +129,10 @@ breaking change is what needs the installation to act: a renamed or a new requir
 contract major, a state format an old release cannot read. `adapter.yaml` sets a floor: a new required setting, a
 state format one side cannot read, a function dropped or of another major is a breaking change whatever the commits
 say, and `./ci.sh` fails on the pull request until a commit declares it. A file of the program `adapter.yaml` does
-not list (in the directory of a listed file, or a Python file at the top) would be left out of the package: `./ci.sh`,
-the build and the release run fail on it until it is listed. The first release is 0.1.0. `./ci.sh` prints
+not list (in the directory of a listed file, a Python file at the top, or any file of the repository the listed Python
+files import, directly or not, wherever it is) would be left out of the package: `./ci.sh`, the build and the release
+run fail on it until it is listed. A file the program reads otherwise (a data file, a module imported by a computed
+name) is not seen: list it with the change that uses it. The first release is 0.1.0. `./ci.sh` prints
 what merging the checkout's HEAD releases (`tools/release.py plan`). Several changes released together are one pull
 request (or merges in a row: a run releases everything merged before it).
 

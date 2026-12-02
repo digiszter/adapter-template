@@ -151,7 +151,7 @@ def inputs(root, commit):
             if rel not in DOCS:
                 out[rel] = (mode, hashlib.sha256(data).hexdigest())
         # A file of the program adapter.yaml does not list is an input too: its change is seen, and plan() fails on it.
-        for rel in package.unlisted(read.paths, read("adapter.yaml")[1].decode("utf-8")):
+        for rel in package.unlisted(read.paths, read("adapter.yaml")[1].decode("utf-8"), read):
             mode, data = read(rel)
             out[rel] = (mode, hashlib.sha256(data).hexdigest())
             _UNLISTED.setdefault(commit, []).append(rel)

@@ -13,6 +13,7 @@ order, owner, mode and time, so the same input gives the same bytes. Without VER
 build of a pull request)."""
 
 import argparse
+import ast
 import gzip
 import hashlib
 import io
@@ -37,18 +38,72 @@ def listed(manifest):
     return re.findall(r"^  - path: (.*)$", manifest, re.M)
 
 
-def unlisted(paths, manifest):
+def unlisted(paths, manifest, read=None):
     """The files of paths that are the program's but adapter.yaml does not list, so the package would leave them out:
-    those in (or below) the directory of a listed file, and the Python files at the top."""
+    those in (or below) the directory of a listed file, the Python files at the top, and (with read: read(path) ->
+    (mode, bytes)) every file of the tree the listed Python files import, directly or not, wherever it is."""
     names = set(listed(manifest)) | {"adapter.yaml"}
     dirs = {os.path.dirname(rel) for rel in names} - {""}
-    return sorted(rel for rel in paths
-                  if rel not in names and "__pycache__" not in rel.split("/") and not rel.endswith(".pyc")
-                  and (any(rel.startswith(d + "/") for d in dirs) or ("/" not in rel and rel.endswith(".py"))))
+    out = {rel for rel in paths
+           if rel not in names and "__pycache__" not in rel.split("/") and not rel.endswith(".pyc")
+           and (any(rel.startswith(d + "/") for d in dirs) or ("/" not in rel and rel.endswith(".py")))}
+    if read is not None:
+        out |= imported(set(paths), read, sorted(rel for rel in names if rel.endswith(".py"))) - names
+    return sorted(out)
 
 
-def check_listed(paths, manifest):
-    missing = unlisted(paths, manifest)
+def imported(paths, read, start):
+    """The files of paths the Python files start import, directly or through each other (a static reading: import and
+    from-import statements anywhere in a file, relative ones too). A module is looked for at the top of the tree and
+    next to each file of start (a script's directory is on its path)."""
+    roots = sorted({""} | {os.path.dirname(rel) for rel in start})
+    found, todo = set(), [rel for rel in start if rel in paths]
+
+    def module(base, dotted):
+        """The files that importing `dotted` below the directory base reads: its packages' __init__.py, and itself."""
+        parts = [part for part in dotted.split(".") if part]
+        out = []
+        for count in range(1, len(parts) + 1):
+            path = "/".join(([base] if base else []) + parts[:count])
+            for candidate in (path + "/__init__.py",) + ((path + ".py",) if count == len(parts) else ()):
+                if candidate in paths:
+                    out.append(candidate)
+        return out
+
+    while todo:
+        rel = todo.pop()
+        if rel in found:
+            continue
+        found.add(rel)
+        if not rel.endswith(".py"):
+            continue
+        try:
+            tree = ast.parse(read(rel)[1].decode("utf-8", "replace"), rel)
+        except (SyntaxError, ValueError):
+            continue
+        for node in ast.walk(tree):
+            wanted = []
+            if isinstance(node, ast.Import):
+                wanted = [(root, alias.name) for root in roots for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                if node.level:
+                    base = os.path.dirname(rel)
+                    for _ in range(node.level - 1):
+                        base = os.path.dirname(base)
+                    bases = [base]
+                else:
+                    bases = roots
+                name = node.module or ""
+                wanted = [(base, name) for base in bases if name]
+                wanted += [(base, (name + "." if name else "") + alias.name) for base in bases for alias in node.names
+                           if alias.name != "*"]
+            for base, dotted in wanted:
+                todo.extend(module(base, dotted))
+    return found
+
+
+def check_listed(paths, manifest, read=None):
+    missing = unlisted(paths, manifest, read)
     if missing:
         raise SystemExit("adapter.yaml does not list %s: the package would leave them out; add each to its `files`"
                          % ", ".join(missing))
@@ -83,7 +138,7 @@ def contents(read, version, changelog=None, strict=True):
     file of the program must be listed (strict)."""
     manifest = read("adapter.yaml")[1].decode("utf-8")
     if strict and getattr(read, "paths", None) is not None:
-        check_listed(read.paths, manifest)
+        check_listed(read.paths, manifest, read)
     out = []
     versioned = []
     for rel in sorted(set(["adapter.yaml"] + listed(manifest))):

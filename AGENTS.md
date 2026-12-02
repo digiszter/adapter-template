@@ -38,8 +38,8 @@ machine or container (docs/sos-adapter-trial.md); CI runs it on its runner.
 - A new setting: `example_push/config.py`, `example-push.env.example` (`tests/test_package.py` checks that every
   setting read is there), README.md.
 - A new file of the program: its line in `adapter.yaml` `files` (the package holds only what is listed; `./ci.sh`,
-  the build and the release fail on a file in a listed file's directory, or a Python file at the top, it does not
-  list).
+  the build and the release fail on a file it does not list in a listed file's directory, a Python file at the top,
+  or a file the program imports; a data file or a module imported by a computed name must be listed by hand).
 - The state's format: `store.STATE_FORMAT` and `adapter.yaml` `state` (`version`, and the formats it `reads`): an update
   needs the installed format in the new release's `reads`, a rollback in the old one's (or the change is breaking).
 - The units follow sos-adapter's unit rules (`tests/test_package.py`): a dynamic user, `@CONFIG@`, `@STATE@`,

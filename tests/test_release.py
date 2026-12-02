@@ -405,6 +405,21 @@ class ReleaseTest(unittest.TestCase):
             "  - path: demo/__init__.py\n", "  - path: demo/__init__.py\n  - path: demo/extra.py\n")})
         self.assertEqual("0.1.1", self.run_release()["version"])
         self.assertEqual("EXTRA = 1\n", self.package_of("v0.1.1")["demo/extra.py"])
+        # A package of its own at the top, imported (here inside a function) by a listed file: it is the program's too.
+        sha = self.merge("feat: a helper", {"helper/__init__.py": "", "helper/sub.py": "VALUE = 1\n",
+                                            "demo/extra.py": "def load():\n    from helper.sub import VALUE\n"
+                                                             "    return VALUE\n"})
+        with self.assertRaises(release.Failure) as caught:
+            self.run_release()
+        self.assertIn("adapter.yaml does not list helper/__init__.py, helper/sub.py", str(caught.exception.code))
+        with self.assertRaises(SystemExit) as caught:
+            package.build(os.path.join(self.tmp, "dist"), "0.1.2", read=release.tree(self.root, sha))
+        self.assertIn("adapter.yaml does not list helper/__init__.py, helper/sub.py", str(caught.exception.code))
+        self.merge("chore: list the helper", {"adapter.yaml": MANIFEST.replace(
+            "  - path: demo/__init__.py\n", "  - path: demo/__init__.py\n  - path: demo/extra.py\n"
+            "  - path: helper/__init__.py\n  - path: helper/sub.py\n")})
+        self.assertEqual("0.1.2", self.run_release()["version"])
+        self.assertEqual("VALUE = 1\n", self.package_of("v0.1.2")["helper/sub.py"])
 
     def test_a_tag_without_its_release_on_the_commit_is_completed(self):
         self.run_release()
