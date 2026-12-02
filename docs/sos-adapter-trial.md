@@ -24,10 +24,26 @@ docker exec adapter-trial python3 -B /src/tests/trial/host_trial.py --released 0
 docker rm -f adapter-trial
 ```
 
-Each run needs a fresh container (the trial leaves its installation in place). `sos-adapter` reads a release through
-GitHub's API; anonymously that is 60 requests an hour per address, so on a shared address it may answer 403. A read
-token in `/etc/sos-adapter/github-token` (root, mode 0600; put it there after `self install`, which wants a clean host)
-lifts the limit, as on any installation.
+Each run needs a fresh container (the trial leaves its installation in place).
+
+**A read token for `--released`.** The trial reads the published releases through GitHub's API, as `sos-adapter` does:
+a release (`releases/tags/vX.Y.Z`), then its three files (`releases/assets/<id>`). Anonymously that works only for a
+public repository, at 60 requests an hour per address (on a shared address it may answer 403); a private repository
+answers 404. So for a private repository, or to lift the limit, put a read token on the fresh container before the
+trial, where `sos-adapter` reads it too: `/etc/sos-adapter/github-token`, root, mode 0600, the only file in
+`/etc/sos-adapter` (the trial refuses any other trace of an installation). A fine-grained token with only this
+repository and *Contents: Read-only* is enough; pipe it in, so it is neither in a command line nor in a file of the
+checkout:
+
+```sh
+docker exec -i adapter-trial sh -c 'install -d -m 755 /etc/sos-adapter && umask 077 && cat > /etc/sos-adapter/github-token' \
+  < token-file          # or: gh auth token | docker exec -i adapter-trial sh -c '…'
+docker exec adapter-trial python3 -B /src/tests/trial/host_trial.py --released 0.1.0 0.1.1
+```
+
+The trial sends the token only to GitHub's API (an asset's download is redirected to GitHub's storage without it) and
+never prints it. Without `--released` it needs no token and refuses one: the local releases come from a fake GitHub on
+the loopback (CI's run).
 
 ## What it does
 
@@ -36,7 +52,8 @@ lifts the limit, as on any installation.
    (`tests/trial/sos-adapter.allowed_signers`) before anything of it runs.
 2. **The adapter's two releases**: by default built from the checkout as `VERSION` and the next patch, signed with a
    key made for the trial and served by a fake GitHub on 127.0.0.1; with `--released A B` this repository's published
-   releases, checked against `allowed_signers`.
+   releases through GitHub's API (with the read token in `/etc/sos-adapter/github-token`, if there is one), checked
+   against `allowed_signers`.
 3. **The mocks**: School OS over HTTPS on 127.0.0.1:8443 (a throwaway CA, the binding `core.printers/dev`), the print
    server on 127.0.0.1:8081 (a new measurement every minute).
 4. **Bootstrap**: the trust anchors in `/etc/sos-adapter/trust/`, the host's deployment manifest, `sos-adapter self
@@ -49,7 +66,14 @@ lifts the limit, as on any installation.
 7. **Roll back to A**: `rollback`; a run of A; School OS holds every measurement exactly once.
 8. **Uninstall**: the units and the program go, the settings and the state stay.
 
-## A run with the published releases
+## The template's example runs
+
+The two runs below are the School OS adapter template's own (`digiszter/adapter-template`, its reference adapter
+`example-push`), printed as they ran: their releases, digests and key fingerprints are the template's. A repository
+made from the template keeps them as they are, as the example of a passing run; its own run prints its own names,
+releases, digests and keys.
+
+### A run with the published releases
 
 `host_trial.py --released 0.1.0 0.1.1` on a systemd container as above (Ubuntu 24.04, sos-adapter 0.2.1), 2 min 28 s:
 the releases [v0.1.0](https://github.com/digiszter/adapter-template/releases/tag/v0.1.0) and
@@ -236,7 +260,7 @@ $ sha256sum -c SHA256SUMS
 example-push-0.1.1.tar.gz: OK
 ```
 
-## A run with local releases
+### A run with local releases
 
 `host_trial.py` without options (what CI runs), on a systemd container as above, 1 min 51 s. The adapter's two
 releases are the trial's own builds of the checkout (0.1.1) and of the next patch (0.1.2), signed with a key made for

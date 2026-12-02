@@ -11,8 +11,10 @@ The CLI is the pinned sos-adapter release (tests/trial/sos-adapter.lock), downlo
 and checked against the pinned digest and its release key before anything runs. The adapter's releases:
   local       built from this checkout as its VERSION and as the next patch version, signed with a key made for the
               trial and served by a fake GitHub on 127.0.0.1; nothing leaves the machine but the CLI's download
-  --released  the repository's own published releases A and B, from GitHub, checked against allowed_signers (the
-              release key's public half in this repository) and the digests in their signed SHA256SUMS
+  --released  the repository's own published releases A and B, through GitHub's API, checked against allowed_signers
+              (the release key's public half in this repository) and the digests in their signed SHA256SUMS; with a
+              read token in /etc/sos-adapter/github-token (root, 0600, the only file in /etc/sos-adapter, placed
+              before the trial), which sos-adapter reads too, for a private repository (never printed)
 
 School OS is the mock receiver over HTTPS on 127.0.0.1:8443 with a test CA, the print server the mock vendor on
 127.0.0.1:8081 (a new measurement every minute). The trial: bootstrap, install (the settings from the example, the
@@ -26,12 +28,15 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import tarfile
 import sys
 import tempfile
 import threading
 import time
+import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -39,7 +44,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(REPO, "tools"))
 sys.path.insert(0, HERE)
 import test_ca  # noqa: E402
-from sos_adapter import download as download_cli, fetch, lock, sha256, verify  # noqa: E402
+from sos_adapter import download as download_cli, lock, sha256, verify  # noqa: E402
 
 REPOSITORY = "digiszter/adapter-template"
 NAME = "example-push"
@@ -52,6 +57,8 @@ SBIN = "/usr/local/sbin/sos-adapter"
 SERVICE, TIMER = "sos-%s_%s.service" % (INSTANCE, NAME), "sos-%s_%s.timer" % (INSTANCE, NAME)
 TRIAL = "/etc/sos-adapter-trial"     # the trial's CA and the mocks' files: readable by the adapter's dynamic user
 TOKEN, VENDOR_KEY = "synthetic-trial-token", "synthetic-vendor-key"
+GITHUB_API = "https://api.github.com"
+READ_TOKEN = "/etc/sos-adapter/github-token"   # sos-adapter's download token: --released only, placed by the operator
 
 
 def step(text):
@@ -172,16 +179,43 @@ def local_releases(work, github):
     return allowed, releases
 
 
-def published_releases(work, versions):
-    """The repository's own releases from GitHub (public: no token), checked like sos-adapter checks them."""
+def api_get(url, accept, token):
+    """A GET of GitHub's API, with the read token if there is one. It goes in an unredirected header: an asset's
+    download is redirected to GitHub's storage, which gets no token. The token is never printed."""
+    request = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": "sos-adapter-host-trial",
+                                                   "X-GitHub-Api-Version": "2022-11-28"})
+    if token:
+        request.add_unredirected_header("Authorization", "Bearer " + token)
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return response.read()
+    except urllib.error.HTTPError as exc:
+        if token:
+            hint = "not found, or the read token in %s cannot read it" % READ_TOKEN
+        else:
+            hint = "not found, or a private repository: it needs a read token in %s (docs/sos-adapter-trial.md)" \
+                % READ_TOKEN
+        raise SystemExit("FAILED: %s: HTTP %d: %s" % (url, exc.code, hint))
+
+
+def published_releases(work, versions, token):
+    """The repository's own releases through GitHub's API (with the read token, if any: a private repository needs
+    one), checked like sos-adapter checks them."""
     allowed = open(os.path.join(REPO, "allowed_signers")).read()
     releases = []
     for version in versions:
         out = os.path.join(work, "published-" + version)
         os.makedirs(out)
-        base = "https://github.com/%s/releases/download/v%s/" % (REPOSITORY, version)
+        url = "%s/repos/%s/releases/tags/v%s" % (GITHUB_API, REPOSITORY, version)
+        release = json.loads(api_get(url, "application/vnd.github+json", token).decode())
+        assets = {asset["name"]: asset["id"] for asset in release.get("assets", [])}
         for name in ("SHA256SUMS", "SHA256SUMS.sig", "%s-%s.tar.gz" % (NAME, version)):
-            fetch(base + name, os.path.join(out, name))
+            if name not in assets:
+                raise SystemExit("FAILED: the release v%s of %s has no %s" % (version, REPOSITORY, name))
+            data = api_get("%s/repos/%s/releases/assets/%d" % (GITHUB_API, REPOSITORY, int(assets[name])),
+                           "application/octet-stream", token)
+            with open(os.path.join(out, name), "wb") as handle:
+                handle.write(data)
         verify(out, os.path.join(REPO, "allowed_signers"), "release@adapter-template")
         releases.append({"version": version, "digest": sha256(os.path.join(out, "%s-%s.tar.gz" % (NAME, version)))})
     return allowed, releases
@@ -238,15 +272,15 @@ def next_minute():
     time.sleep(61 - time.time() % 60)
 
 
-def trial(work, released):
+def trial(work, released, token):
     step("the CLI: sos-adapter %s from its GitHub release, checked against the pinned digest and its release key"
          % lock()["version"])
     cli = download_cli(work)
     github = None
     if released:
-        step("the adapter: the published releases %s of %s, checked against allowed_signers" % (" and ".join(released),
-                                                                                             REPOSITORY))
-        allowed, releases = published_releases(work, released)
+        step("the adapter: the published releases %s of %s through GitHub's API (%s), checked against allowed_signers"
+             % (" and ".join(released), REPOSITORY, "with the read token in " + READ_TOKEN if token else "anonymously"))
+        allowed, releases = published_releases(work, released, token)
     else:
         github = FakeGitHub()
         allowed, releases = local_releases(work, github)
@@ -339,6 +373,31 @@ def steps(cli, allowed, a, b, ca, github):
     check(os.path.exists(ENV) and os.path.exists(os.path.join(STATE, "state.json")), "the settings and the state stay")
 
 
+def clean_host(released):
+    """No trace of an installation: no /opt/sos-adapter, no /etc/sos-adapter, but with --released the read token
+    placed for it (/etc/sos-adapter/github-token, root, 0600, the only file there). Returns the token or None."""
+    if not os.path.lexists("/etc/sos-adapter") and not os.path.lexists("/opt/sos-adapter"):
+        return None
+    if os.path.lexists("/opt/sos-adapter"):
+        raise SystemExit("sos-adapter is installed here already: the trial needs a clean host")
+    if not released:
+        raise SystemExit("/etc/sos-adapter exists: the trial needs a clean host (a read token in %s is for --released "
+                         "only)" % READ_TOKEN)
+    folder = os.lstat("/etc/sos-adapter")
+    if not stat.S_ISDIR(folder.st_mode) or folder.st_uid != 0 or folder.st_mode & 0o022 \
+            or os.listdir("/etc/sos-adapter") != [os.path.basename(READ_TOKEN)]:
+        raise SystemExit("/etc/sos-adapter: the trial needs a clean host, with at most the read token %s in it "
+                         "(a root directory, not writable by others)" % READ_TOKEN)
+    found = os.lstat(READ_TOKEN)
+    if not stat.S_ISREG(found.st_mode) or found.st_uid != 0 or stat.S_IMODE(found.st_mode) != 0o600:
+        raise SystemExit("%s: the read token must be a file of root with mode 0600" % READ_TOKEN)
+    with open(READ_TOKEN) as handle:
+        token = handle.read().strip()
+    if not token:
+        raise SystemExit("%s is empty" % READ_TOKEN)
+    return token
+
+
 def main(args):
     released = None
     if args[:1] == ["--released"] and len(args) == 3:
@@ -347,11 +406,10 @@ def main(args):
         raise SystemExit(__doc__.split("\n\n")[1])
     if os.geteuid() != 0:
         raise SystemExit("run it as root, on a throwaway host")
-    if os.path.exists("/etc/sos-adapter") or os.path.exists("/opt/sos-adapter"):
-        raise SystemExit("sos-adapter is installed here already: the trial needs a clean host")
+    token = clean_host(released)
     work = tempfile.mkdtemp(prefix="adapter-host-trial-")
     try:
-        trial(work, released)
+        trial(work, released, token)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     print("\nHOST TRIAL PASSED")

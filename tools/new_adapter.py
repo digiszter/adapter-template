@@ -5,9 +5,12 @@ allowed_signers (the new repository's own release key goes there: docs/new-adapt
 
   tools/new_adapter.py --name acme-push --adapter acme.printers --prefix ACME --repository example-org/adapter-acme
 
-Run it once, on a fresh copy, then ./ci.sh. What it does not change: the School OS function (core.printers), the
-vendor client and the mapping (example_push/vendor.py, messages.py), the mocks and the tests of the synthetic vendor:
-those are the new adapter's own work. Every file it changes is printed."""
+Run it once, on a fresh copy, then `git add -A && ./ci.sh`. It removes itself and its test: the copy is no longer the
+template. It leaves the template's name where it means the template: the workflows (they name no adapter),
+docs/new-adapter.md (how the copy was made from the template) and the template's example runs in
+docs/sos-adapter-trial.md (its releases, digests and keys). What it does not change: the School OS function
+(core.printers), the vendor client and the mapping (example_push/vendor.py, messages.py), the mocks and the tests of
+the synthetic vendor: those are the new adapter's own work. Every file it changes is printed."""
 
 import argparse
 import os
@@ -18,6 +21,39 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 SKIP_DIRS = {".git", "__pycache__", ".dev", "dist"}
+# Left as they are: every template name in them means the template. The workflows name no adapter (a changed workflow
+# could not be pushed without the token's workflow scope); docs/new-adapter.md tells how a copy is made from the
+# template.
+UNCHANGED = (".github/", "docs/new-adapter.md")
+# The template's own tool and its test: a renamed copy is no longer the template.
+REMOVED = ("tools/new_adapter.py", "tests/test_new_adapter.py")
+# From this heading to its end, docs/sos-adapter-trial.md is the template's example runs: kept byte for byte, as their
+# releases, digests and key fingerprints are the template's.
+TRIAL_DOC, TRIAL_RUNS = "docs/sos-adapter-trial.md", "\n## The template's example runs\n"
+# What the template says of itself, said of the new adapter ({name}: the program, {package}: its package). Each is
+# found exactly once.
+OWN = [
+    ("README.md", "# School OS adapter template\n", "# {name}\n"),
+    ("README.md", "A template repository for an **external adapter** of School OS: a program on a machine next to a device "
+     "or a vendor\nsystem (a print server, an access control system, a controller) that reads it and pushes what it "
+     "reads to School OS\nover HTTPS, installed",
+     "`{name}` is an **external adapter** of School OS, made from the School OS adapter template: a program on a\n"
+     "machine next to a device or a vendor system (a print server, an access control system, a controller) that reads\n"
+     "it and pushes what it reads to School OS over HTTPS,\ninstalled"),
+    ("README.md", "It holds a working reference adapter, `example-push`, written in Python",
+     "It starts as the template's reference adapter, renamed, written in Python"),
+    ("README.md", "| the reference adapter: settings,", "| the adapter: settings,"),
+    ("README.md", "; the reference adapter's code is", "; the adapter's code is"),
+    ("README.md", ", the renaming for a new adapter (`new_adapter.py`)", ""),
+    ("AGENTS.md", " (and, as a template, the start of every new one).", ", made from the School OS adapter template."),
+    ("example-push.py", "the reference external adapter of the School OS adapter template (README.md). The program is "
+     "the\nexample_push package next to this file; this is its entry point for the units and for sos-adapter's check.",
+     "an external adapter of School OS, made from the School OS adapter template (README.md).\nThe program is the "
+     "{package} package next to this file; this is its entry point for the units and for sos-adapter's\ncheck."),
+    ("example_push/__init__.py", "the reference external adapter of the School OS adapter template",
+     "an external adapter of School OS, made from the School OS adapter template"),
+    ("adapter.yaml", " (the adapter template's reference adapter)\"", "\""),
+]
 
 
 def tracked(root):
@@ -32,6 +68,28 @@ def tracked(root):
             dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
             names += [os.path.relpath(os.path.join(base, f), root) for f in files]
     return sorted(n for n in names if os.path.isfile(os.path.join(root, n)))
+
+
+def rename(rel, text, pairs, name):
+    """The file's text with the template's names replaced, but what OWN says of the template said of the adapter and
+    the template's example runs kept as they are."""
+    kept = ""
+    if rel == TRIAL_DOC:
+        if text.count(TRIAL_RUNS) != 1:
+            raise SystemExit("%s: the heading %r is not there once: not a fresh copy of the template"
+                             % (rel, TRIAL_RUNS.strip()))
+        at = text.index(TRIAL_RUNS)
+        text, kept = text[:at], text[at:]
+    own = [(old, new) for path, old, new in OWN if path == rel]
+    for number, (old, _) in enumerate(own):
+        if text.count(old) != 1:
+            raise SystemExit("%s: %r is not there once: not a fresh copy of the template" % (rel, old))
+        text = text.replace(old, "\0%d\0" % number)
+    for old, value in pairs:
+        text = text.replace(old, value)
+    for number, (_, new) in enumerate(own):
+        text = text.replace("\0%d\0" % number, new.format(name=name, package=name.replace("-", "_")))
+    return text + kept
 
 
 def main(argv=None):
@@ -59,24 +117,23 @@ def main(argv=None):
     pairs = [("digiszter/adapter-template", args.repository), ("release@adapter-template", "release@" + repo_name),
              ("example_push", package), ("example-push", args.name), ("example.printers", args.adapter),
              ("EXAMPLE_", args.prefix + "_")]
+    changes = {}
     for rel in tracked(root):
-        # The workflows name no adapter: a changed workflow could not be pushed without the token's workflow scope.
-        if rel.startswith(("tools/new_adapter.py", "tests/test_new_adapter.py", ".github/")):
+        if rel.startswith(UNCHANGED) or rel in REMOVED:
             continue
-        path = os.path.join(root, rel)
-        with open(path, "rb") as handle:
+        with open(os.path.join(root, rel), "rb") as handle:
             raw = handle.read()
         try:
             text = raw.decode("utf-8")
         except UnicodeDecodeError:
             continue
-        new = text
-        for old, value in pairs:
-            new = new.replace(old, value)
+        new = rename(rel, text, pairs, args.name)
         if new != text:
-            with open(path, "w", encoding="utf-8") as handle:
-                handle.write(new)
-            print("changed  " + rel)
+            changes[rel] = new
+    for rel in sorted(changes):
+        with open(os.path.join(root, rel), "w", encoding="utf-8") as handle:
+            handle.write(changes[rel])
+        print("changed  " + rel)
     moves = [("example-push.py", args.name + ".py"), ("example_push", package),
              ("units/example-push.service", "units/%s.service" % args.name),
              ("units/example-push.timer", "units/%s.timer" % args.name),
@@ -99,6 +156,9 @@ def main(argv=None):
     with open(os.path.join(root, "allowed_signers"), "w") as handle:
         handle.write("# release@%s namespaces=\"file\" ssh-ed25519 <the release key's public half: docs/new-adapter.md>\n"
                      % repo_name)
+    for rel in REMOVED:
+        os.remove(os.path.join(root, rel))
+        print("removed  " + rel)
     print("reset    VERSION, CHANGELOG.md, allowed_signers\nnext: docs/new-adapter.md (the release key, the vendor "
           "client, the mapping, ./ci.sh)")
     return 0
