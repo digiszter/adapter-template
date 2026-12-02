@@ -1,2 +1,2 @@
-# The pinned School OS dev host image (dev host 0.2.0).
-ghcr.io/digiszter/dev-host@sha256:45ba24aea540638ecef81ec59f1e8d7beafc4ae9980634f626947829c1b23d70
+# The pinned School OS dev host image (dev host 0.2.1).
+ghcr.io/digiszter/dev-host@sha256:0533515e20a27eb35800552d6d506692f7de6119375801ef4eef77276708a3e6
