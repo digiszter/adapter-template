@@ -7,9 +7,8 @@ docs/new-adapter.md).
   tools/new_adapter.py --name acme-push --adapter acme.printers --prefix ACME --repository example-org/adapter-acme
 
 Run it once, on a fresh copy, then `git add -A && ./ci.sh`. It removes itself and its test: the copy is no longer the
-template. It leaves the template's name where it means the template: the workflows (they name no adapter),
-docs/new-adapter.md (how the copy was made from the template) and the template's example runs in
-docs/sos-adapter-trial.md (its releases, digests and keys). What it does not change: the School OS function
+template. It leaves the template's name where it means the template: the workflows (they name no adapter) and
+docs/new-adapter.md (how the copy was made from the template). What it does not change: the School OS function
 (core.printers), the vendor client and the mapping (example_push/vendor.py, messages.py), the mocks and the tests of
 the synthetic vendor: those are the new adapter's own work. Every file it changes is printed."""
 
@@ -28,9 +27,6 @@ SKIP_DIRS = {".git", "__pycache__", ".dev", "dist"}
 UNCHANGED = (".github/", "docs/new-adapter.md")
 # The template's own tool and its test: a renamed copy is no longer the template.
 REMOVED = ("tools/new_adapter.py", "tests/test_new_adapter.py")
-# From this heading to its end, docs/sos-adapter-trial.md is the template's example runs: kept byte for byte, as their
-# releases, digests and key fingerprints are the template's.
-TRIAL_DOC, TRIAL_RUNS = "docs/sos-adapter-trial.md", "\n## The template's example runs\n"
 # What the template says of itself, said of the new adapter ({name}: the program, {package}: its package). Each is
 # found exactly once.
 OWN = [
@@ -72,15 +68,7 @@ def tracked(root):
 
 
 def rename(rel, text, pairs, name):
-    """The file's text with the template's names replaced, but what OWN says of the template said of the adapter and
-    the template's example runs kept as they are."""
-    kept = ""
-    if rel == TRIAL_DOC:
-        if text.count(TRIAL_RUNS) != 1:
-            raise SystemExit("%s: the heading %r is not there once: not a fresh copy of the template"
-                             % (rel, TRIAL_RUNS.strip()))
-        at = text.index(TRIAL_RUNS)
-        text, kept = text[:at], text[at:]
+    """The file's text with the template's names replaced, but what OWN says of the template said of the adapter."""
     own = [(old, new) for path, old, new in OWN if path == rel]
     for number, (old, _) in enumerate(own):
         if text.count(old) != 1:
@@ -90,7 +78,7 @@ def rename(rel, text, pairs, name):
         text = text.replace(old, value)
     for number, (_, new) in enumerate(own):
         text = text.replace("\0%d\0" % number, new.format(name=name, package=name.replace("-", "_")))
-    return text + kept
+    return text
 
 
 def main(argv=None):
