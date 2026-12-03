@@ -15,10 +15,9 @@
    settings' prefix, the repository and its release principal (`release@<name>`), makes the README and `AGENTS.md`
    speak of the new adapter, starts a new `CHANGELOG.md` (no entry: the release writes them), empties
    `allowed_signers`, and removes itself and its test (`tools/new_adapter.py`, `tests/test_new_adapter.py`): they belong
-   to the template. It leaves the template's name where it means the template: this guide, and the template's example
-   runs in `docs/sos-adapter-trial.md`. It leaves `.github/` as it is: the workflows name no adapter (the release takes
-   its principal from `allowed_signers` and its package from `./ci.sh dist`), so pushing the renamed copy needs no
-   token with the `workflow` scope.
+   to the template. It leaves the template's name where it means the template (this guide) and `.github/` as it is:
+   the workflows name no adapter (the release takes its principal from `allowed_signers` and its package from
+   `./ci.sh dist`), so pushing the renamed copy needs no token with the `workflow` scope.
 
 3. **The release key.** One ed25519 SSH key per repository, its private half only in the repository's
    `RELEASE_SIGNING_KEY` secret. Make it in memory and pipe it straight into the secret, so no copy stays:

@@ -20,7 +20,7 @@ School OS is the mock receiver over HTTPS on 127.0.0.1:8443 with a test CA, the 
 127.0.0.1:8081 (a new measurement every minute). The trial: bootstrap, install (the settings from the example, the
 units waiting for them), fill in the settings, a run (School OS receives the measurements; the adapter runs as a
 dynamic user), update to B (the state is kept), a run of B, roll back to A, a run of A, uninstall (the settings and the
-state stay). Every command and its output is printed (docs/sos-adapter-trial.md shows a run).
+state stay). Every command and its output is printed (docs/sos-adapter-trial.md).
 """
 
 import json

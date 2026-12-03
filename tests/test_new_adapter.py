@@ -17,8 +17,6 @@ import new_adapter  # noqa: E402
 NAMES = ("example-push", "example_push", "example.printers", "EXAMPLE_", "adapter-template")
 # The places of a renamed copy that rightly name the template: the command that makes a repository from it.
 TEMPLATE_NAMED = [("docs/new-adapter.md", "`gh repo create <owner>/<name> --template\n   digiszter/adapter-template`")]
-# ...and the template's example runs, from this heading to the end of the file, kept byte for byte.
-TEMPLATE_RUNS = ("docs/sos-adapter-trial.md", "\n## The template's example runs\n")
 
 
 def read(path):
@@ -60,11 +58,6 @@ class NewAdapterTest(unittest.TestCase):
                 if rel == path:
                     self.assertEqual(1, text.count(place), "%s: %r" % (rel, place))
                     text = text.replace(place, "")
-            if rel == TEMPLATE_RUNS[0]:
-                runs = read(os.path.join(REPO, rel))
-                runs = runs[runs.index(TEMPLATE_RUNS[1]):]
-                self.assertTrue(text.endswith(runs), rel + ": the template's example runs were changed")
-                text = text[:-len(runs)]
             left += ["%s: %s" % (rel, old) for old in NAMES if old in text]
         self.assertEqual([], left)
 
