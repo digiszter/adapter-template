@@ -79,9 +79,14 @@ class PackageTest(unittest.TestCase):
     def test_the_listed_files_are_the_package(self):
         files = listed()
         modules = sorted("example_push/" + n for n in os.listdir(os.path.join(REPO, "example_push")) if n.endswith(".py"))
+        # Every licence file and the notice go with the package: the template's Apache License 2.0 and NOTICE stay with
+        # its code also when an adapter made from it has its own licence (LICENSE-APACHE-2.0 then).
+        licences = [n for n in os.listdir(REPO) if re.match(r"^(LICENSE(-[A-Za-z0-9.-]+)?|NOTICE)$", n)]
+        for name in ("LICENSE", "NOTICE"):
+            self.assertIn(name, licences)
         self.assertEqual(sorted(files), sorted(["example-push.py", "units/example-push.service", "units/example-push.timer",
-                                                "example-push.env.example", "README.md", "CHANGELOG.md", "LICENSE"]
-                                               + modules), "every module of the program is in the package")
+                                                "example-push.env.example", "README.md", "CHANGELOG.md"]
+                                               + licences + modules), "every module of the program is in the package")
         for name in files:
             self.assertTrue(os.path.isfile(os.path.join(REPO, name)), name)
         self.assertIn('  - path: example-push.py\n    mode: "0755"\n', manifest())

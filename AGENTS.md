@@ -45,6 +45,9 @@ hand; the unit and contract tests never need a host.
   or a file the program imports; a data file or a module imported by a computed name must be listed by hand).
 - The state's format: `store.STATE_FORMAT` and `adapter.yaml` `state` (`version`, and the formats it `reads`): an update
   needs the installed format in the new release's `reads`, a rollback in the old one's (or the change is breaking).
+- The licence: the template's Apache License 2.0 (`LICENSE`, or `LICENSE-APACHE-2.0` beside an adapter's own
+  `LICENSE`: docs/new-adapter.md) and its copyright notice (`NOTICE`) stay with the code taken from the template, never
+  changed or removed; `adapter.yaml` lists every licence file and `NOTICE` (`tests/test_package.py`).
 - The units follow sos-adapter's unit rules (`tests/test_package.py`): a dynamic user, `@CONFIG@`, `@STATE@`,
   `@RELEASE@`, no write access outside the state directory.
 

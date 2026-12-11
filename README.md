@@ -47,8 +47,9 @@ another run holds the lock.
 
 `bin/dev` starts a local School OS with synthetic data from the released School OS development image that
 `dev/host.lock` pins: one School OS release, by digest (Docker with Compose v2). The image is public: it is pulled
-anonymously, without a login, a token or access to School OS's source. The working copy is attached live (read-only,
-`/workspace` in the host).
+anonymously, without a login, a token or access to School OS's source, and used under the School OS Development
+License, whose text is public ([Licence](#licence)). The working copy is attached live (read-only, `/workspace` in the
+host).
 
 ```sh
 bin/dev up          # bin/dev status, logs, shell, contracts, down, reset; bin/dev help
@@ -156,4 +157,17 @@ sha256sum -c SHA256SUMS
 
 ## Licence
 
-Apache License 2.0 (`LICENSE`).
+Apache License 2.0 (`LICENSE`), with the template's copyright notice in `NOTICE`; the package carries both. An adapter
+made from the template may put its own code under any licence, but the code it took from the template keeps the Apache
+License 2.0 and the template's copyright notice and attributions: `tools/new_adapter.py` keeps `LICENSE` and `NOTICE`
+(with `--license-file`, the template's licence moves to `LICENSE-APACHE-2.0` and the adapter's own becomes `LICENSE`),
+and `tests/test_package.py` fails when one of them is missing from the package (docs/new-adapter.md, step 2).
+
+The School OS developer host (`bin/dev`) runs School OS's development image, which is not part of this repository and
+not under its licence: it is used under the [School OS Development
+License](https://github.com/digiszter/integration-contract/tree/main/school-os-license) (`LICENSE-DEVELOPMENT.md`,
+`LicenseRef-School-OS-Development`), published with School OS's integration contract, so it can be read before the
+image is pulled; each release tag of that repository keeps the version current at its release, and the image carries
+the same texts in `/usr/share/school-os/licenses/`. It allows development, testing, CI, demonstration and evaluation,
+commercial adapter development among them, not an institution's production use, and does not restrict the licence of
+an adapter's own code.
