@@ -27,13 +27,13 @@ docker rm -f adapter-trial
 Each run needs a fresh container (the trial leaves its installation in place).
 
 **A read token for `--released`.** The trial reads the published releases through GitHub's API, as `sos-adapter` does:
-a release (`releases/tags/vX.Y.Z`), then its three files (`releases/assets/<id>`). Anonymously that works only for a
-public repository, at 60 requests an hour per address (on a shared address it may answer 403); a private repository
-answers 404. So for a private repository, or to lift the limit, put a read token on the fresh container before the
-trial, where `sos-adapter` reads it too: `/etc/sos-adapter/github-token`, root, mode 0600, the only file in
-`/etc/sos-adapter` (the trial refuses any other trace of an installation). A fine-grained token with only this
-repository and *Contents: Read-only* is enough; pipe it in, so it is neither in a command line nor in a file of the
-checkout:
+a release (`releases/tags/X.Y.Z`, or `releases/tags/vX.Y.Z` of an earlier release), then its three files
+(`releases/assets/<id>`). Anonymously that works only for a public repository, at 60 requests an hour per address (on
+a shared address it may answer 403); a private repository answers 404. So for a private repository, or to lift the
+limit, put a read token on the fresh container before the trial, where `sos-adapter` reads it too:
+`/etc/sos-adapter/github-token`, root, mode 0600, the only file in `/etc/sos-adapter` (the trial refuses any other
+trace of an installation). A fine-grained token with only this repository and *Contents: Read-only* is enough; pipe
+it in, so it is neither in a command line nor in a file of the checkout:
 
 ```sh
 docker exec -i adapter-trial sh -c 'install -d -m 755 /etc/sos-adapter && umask 077 && cat > /etc/sos-adapter/github-token' \

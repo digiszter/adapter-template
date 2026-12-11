@@ -45,7 +45,7 @@
    `allowed_signers` as its trust anchor (`/etc/sos-adapter/trust/<owner>__<name>.allowed_signers`).
 
 4. **The repository's settings** (once, by an owner): a ruleset on `main` (pull requests, the CI checks required, no
-   force push or deletion), a ruleset on the tags `v*` (no deletion or update), immutable releases (Settings, General,
+   force push or deletion), a ruleset on all tags (no deletion or update), immutable releases (Settings, General,
    Releases), secret scanning with push protection, Dependabot alerts, private vulnerability reporting, auto-merge for
    Renovate's non-major updates (`renovate.json`).
 
@@ -65,7 +65,7 @@
    `VERSION = "0.0.0"` line of a listed file (or into the language's own place, taught to `tools/package.py`).
 
 8. **The releases.** Nothing to write: once the release key is in place (3), the first push to `main` that CI passes
-   releases `v0.1.0`, and every later merge that changes the package releases the next version, its changelog entry
+   releases `0.1.0`, and every later merge that changes the package releases the next version, its changelog entry
    written from the commits' Conventional Commits types (README.md, "Releases"). Until the key is there, the release
    run fails and says so: the adapter is not released, and nobody is told it is. Then pin a release in the
    institution's deployment repository and install it with `sos-adapter` (docs/sos-adapter-trial.md).
