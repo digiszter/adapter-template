@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import urllib.error
 import urllib.request
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -38,6 +39,21 @@ def fetch(url, path):
         shutil.copyfileobj(response, handle)
 
 
+def release_base(pin):
+    """The download address of the pinned release: its tag X.Y.Z, or vX.Y.Z as the earlier releases are tagged."""
+    for tag in (pin["version"], "v" + pin["version"]):
+        base = "https://github.com/%s/releases/download/%s/" % (pin["repository"], tag)
+        request = urllib.request.Request(base + "SHA256SUMS", method="HEAD",
+                                         headers={"User-Agent": "sos-adapter-host-trial"})
+        try:
+            urllib.request.urlopen(request, timeout=60).close()
+            return base
+        except urllib.error.HTTPError as exc:
+            if exc.code != 404:
+                raise
+    raise SystemExit("sos-adapter %s: no release tagged %s or v%s" % (pin["version"], pin["version"], pin["version"]))
+
+
 def verify(directory, allowed, principal):
     """SHA256SUMS signed by the principal's key in `allowed`, and every file it names has its digest."""
     with open(os.path.join(directory, "SHA256SUMS"), "rb") as data:
@@ -51,7 +67,7 @@ def download(work):
     pin = lock()
     out = os.path.join(work, "release")
     os.makedirs(out)
-    base = "https://github.com/%s/releases/download/v%s/" % (pin["repository"], pin["version"])
+    base = release_base(pin)
     archive = "sos-adapter-%s.tar.gz" % pin["version"]
     for name in (archive, "SHA256SUMS", "SHA256SUMS.sig"):
         fetch(base + name, os.path.join(out, name))

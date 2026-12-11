@@ -83,7 +83,8 @@ def check(condition, text):
 # --- local releases ---------------------------------------------------------------------------------------------------
 
 class FakeGitHub:
-    """GitHub's release API on the loopback, the calls sos-adapter makes: releases/tags/v<V>, releases/assets/<id>."""
+    """GitHub's release API on the loopback, the calls sos-adapter makes: releases/tags/<tag> (a release is tagged
+    X.Y.Z), releases/assets/<id>."""
 
     def __init__(self):
         self.releases, self.assets = {}, {}
@@ -94,7 +95,7 @@ class FakeGitHub:
                 pass
 
             def do_GET(self):
-                match = re.match(r"^/repos/([^/]+/[^/]+)/releases/tags/v([0-9.]+)$", self.path)
+                match = re.match(r"^/repos/([^/]+/[^/]+)/releases/tags/([^/]+)$", self.path)
                 if match and match.groups() in fake.releases:
                     return self.send(200, json.dumps(fake.releases[match.groups()]).encode(), "application/json")
                 match = re.match(r"^/repos/[^/]+/[^/]+/releases/assets/([0-9]+)$", self.path)
@@ -120,7 +121,7 @@ class FakeGitHub:
             asset_id = len(self.assets) + 1
             self.assets[asset_id] = os.path.join(directory, name)
             assets.append({"id": asset_id, "name": name, "digest": sha256(os.path.join(directory, name))})
-        self.releases[(repository, version)] = {"tag_name": "v" + version, "draft": False, "prerelease": False,
+        self.releases[(repository, version)] = {"tag_name": version, "draft": False, "prerelease": False,
                                                 "published_at": "2026-01-01T00:00:00Z", "assets": assets}
 
     def close(self):
@@ -150,9 +151,10 @@ def local_releases(work, github):
     return allowed, releases
 
 
-def api_get(url, accept, token):
+def api_get(url, accept, token, absent=False):
     """A GET of GitHub's API, with the read token if there is one. It goes in an unredirected header: an asset's
-    download is redirected to GitHub's storage, which gets no token. The token is never printed."""
+    download is redirected to GitHub's storage, which gets no token. The token is never printed. absent: None for a
+    404."""
     request = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": "sos-adapter-host-trial",
                                                    "X-GitHub-Api-Version": "2022-11-28"})
     if token:
@@ -161,12 +163,23 @@ def api_get(url, accept, token):
         with urllib.request.urlopen(request, timeout=60) as response:
             return response.read()
     except urllib.error.HTTPError as exc:
+        if absent and exc.code == 404:
+            return None
         if token:
             hint = "not found, or the read token in %s cannot read it" % READ_TOKEN
         else:
             hint = "not found, or a private repository: it needs a read token in %s (docs/sos-adapter-trial.md)" \
                 % READ_TOKEN
         raise SystemExit("FAILED: %s: HTTP %d: %s" % (url, exc.code, hint))
+
+
+def release_of(version, token):
+    """A published release of the repository: its tag X.Y.Z, or vX.Y.Z as the earlier releases are tagged."""
+    for tag in (version, "v" + version):
+        url = "%s/repos/%s/releases/tags/%s" % (GITHUB_API, REPOSITORY, tag)
+        found = api_get(url, "application/vnd.github+json", token, absent=tag == version)
+        if found is not None:
+            return json.loads(found.decode())
 
 
 def published_releases(work, versions, token):
@@ -177,12 +190,11 @@ def published_releases(work, versions, token):
     for version in versions:
         out = os.path.join(work, "published-" + version)
         os.makedirs(out)
-        url = "%s/repos/%s/releases/tags/v%s" % (GITHUB_API, REPOSITORY, version)
-        release = json.loads(api_get(url, "application/vnd.github+json", token).decode())
+        release = release_of(version, token)
         assets = {asset["name"]: asset["id"] for asset in release.get("assets", [])}
         for name in ("SHA256SUMS", "SHA256SUMS.sig", "%s-%s.tar.gz" % (NAME, version)):
             if name not in assets:
-                raise SystemExit("FAILED: the release v%s of %s has no %s" % (version, REPOSITORY, name))
+                raise SystemExit("FAILED: the release %s of %s has no %s" % (release["tag_name"], REPOSITORY, name))
             data = api_get("%s/repos/%s/releases/assets/%d" % (GITHUB_API, REPOSITORY, int(assets[name])),
                            "application/octet-stream", token)
             with open(os.path.join(out, name), "wb") as handle:
