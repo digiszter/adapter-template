@@ -84,6 +84,7 @@ class PackageTest(unittest.TestCase):
         licences = [n for n in os.listdir(REPO) if re.match(r"^(LICENSE(-[A-Za-z0-9.-]+)?|NOTICE)$", n)]
         for name in ("LICENSE", "NOTICE"):
             self.assertIn(name, licences)
+        self.assertTrue([n for n in licences if "Version 2.0, January 2004" in read(n)], "the Apache License 2.0 is gone")
         self.assertEqual(sorted(files), sorted(["example-push.py", "units/example-push.service", "units/example-push.timer",
                                                 "example-push.env.example", "README.md", "CHANGELOG.md"]
                                                + licences + modules), "every module of the program is in the package")
