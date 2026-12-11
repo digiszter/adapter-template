@@ -1,7 +1,7 @@
 # The School OS integration protocol v1 over HTTPS
 
 What an external adapter speaks with School OS, in any language. The JSON schemas are in `schemas/`, examples in
-`examples/`; `contracts.json` records the released integration contract they follow (1.0.0) and, for every schema, its
+`examples/`; `contracts.json` records the released integration contract they follow (1.1.3) and, for every schema, its
 `$id`, the source it is a copy of and its fingerprint (the SHA-256 of the schema without its annotations). The contract
 publishes the function schemas; the HTTPS envelope and the error answer it gives as text: those schemas are the
 template's own reading of it (`derived`). The authoritative versions are School OS's published contracts (a
