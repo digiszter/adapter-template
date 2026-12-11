@@ -148,9 +148,12 @@ when a file the program needs is not listed in `adapter.yaml`. `./ci.sh` prints 
 A release is a reproducible archive of `adapter.yaml` and the files it lists (`tools/package.py`) and `SHA256SUMS`,
 signed with the repository's release key (an SSH key in the `RELEASE_SIGNING_KEY` secret; its public half is
 `allowed_signers`). The run checks its files before and after publishing, and first checks the last published
-release; a version is released once and never changed. Check a release by hand:
+release; a version is released once and never changed. A release is tagged `X.Y.Z`; the earlier releases keep their
+tags `vX.Y.Z`, which count the same (the last release, a version never made again), and `sos-adapter` 0.3.0 or later
+finds both (an older CLI only `vX.Y.Z`). Check a release by hand:
 
 ```sh
+gh release download X.Y.Z -R <owner>/<repository> -D release && cd release     # an earlier one: vX.Y.Z
 ssh-keygen -Y verify -f allowed_signers -I release@adapter-template -n file -s SHA256SUMS.sig < SHA256SUMS
 sha256sum -c SHA256SUMS
 ```
