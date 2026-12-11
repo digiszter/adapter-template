@@ -14,7 +14,8 @@ on CI's runner; locally the same two commands).
 3. The committed host fixture twice: the second answer is `duplicate` for every id (a resend is never a second event).
 
 Nothing is installed; the adapter's state is a temporary directory. Exit code 0: passed; 1: failed; 3: no compatible
-host (the developer host is not running, or it does not serve the function in a compatible version): no pass."""
+host (the developer host was never started, is stopped or does not answer, or it does not serve the function in a
+compatible version): no pass."""
 
 import json
 import os
@@ -23,6 +24,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -55,7 +57,8 @@ def check(condition, text):
 
 
 def run(argv, env=None, expect=0):
-    done = subprocess.run(argv, cwd=REPO, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+    done = subprocess.run(argv, cwd=REPO, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          universal_newlines=True)
     print("$ %s  (exit %d)\n%s" % (" ".join(os.path.relpath(a, REPO) if a.startswith(REPO) else a for a in argv),
                                    done.returncode, done.stdout.rstrip()), flush=True)
     if expect is not None and done.returncode != expect:
@@ -67,6 +70,7 @@ def compatible():
     step("the host: %s %s served, its contracts as protocol/ records them" % (FUNCTION, FUNCTION_VERSION))
     if not (os.path.isfile(CA) and os.path.isfile(TOKEN)):
         raise Unavailable("no developer host: .dev/ca.pem and %s are missing (bin/dev up)" % os.path.relpath(TOKEN, REPO))
+    answers()
     contracts = os.path.join(DEV, "contracts")
     shutil.rmtree(contracts, ignore_errors=True)
     run([os.path.join(REPO, "bin", "dev"), "contracts"])
@@ -74,11 +78,26 @@ def compatible():
         versions = json.load(handle)
     served = [f["version"] for f in versions.get("core_functions", []) if f.get("id") == FUNCTION]
     print("School OS commit %s: integration contract %s, %s %s" % (
-        versions.get("school_os_commit"), versions.get("integration_contract"), FUNCTION, ", ".join(served) or "not served"))
+        versions.get("school_os_commit"), versions.get("integration_contract"), FUNCTION,
+        ", ".join(served) or "not served"))
     major, minor = (int(p) for p in FUNCTION_VERSION.split("."))
     if not any(int(v.split(".")[0]) == major and int(v.split(".")[1]) >= minor for v in served):
-        raise Unavailable("the host does not serve %s %s (it serves: %s)" % (FUNCTION, FUNCTION_VERSION, ", ".join(served) or "none"))
+        raise Unavailable("the host does not serve %s %s (it serves: %s)"
+                          % (FUNCTION, FUNCTION_VERSION, ", ".join(served) or "none"))
     run([sys.executable, "-B", os.path.join(REPO, "tools", "contracts.py"), "compare", contracts])
+
+
+def answers():
+    """The developer host answers on its https endpoint (any HTTP status will do): .dev/ outlives a stopped host."""
+    request = urllib.request.Request("%s/api/integration/v1/%s/%s" % (URL, FUNCTION, INSTANCE))
+    try:
+        urllib.request.urlopen(request, context=ssl.create_default_context(cafile=CA), timeout=10).close()
+    except urllib.error.HTTPError:
+        pass
+    except (urllib.error.URLError, OSError) as error:
+        raise Unavailable("the developer host does not answer at %s (%s): bin/dev up"
+                          % (URL, getattr(error, "reason", error)))
+    print("the developer host answers at %s" % URL, flush=True)
 
 
 def post(body):
