@@ -5,7 +5,7 @@ first, then `protocol/README.md`. These rules hold for every change.
 
 ## The one check
 
-`./ci.sh` runs everything CI runs on a pull request, besides the host trial: the schemas against their recorded
+`./ci.sh` runs everything CI runs on a pull request, besides the host trial and the host integration trial: the schemas against their recorded
 versions (`tools/contracts.py check`), the unit, protocol, error-handling and release tests, the host fixture, and the
 release plan (`tools/release.py plan`: what merging HEAD releases). Run it before every commit; `git add` a new file
 first (`tests/test_repository.py` reads `git ls-files`).
@@ -13,7 +13,10 @@ Python 3.8 is the oldest supported version: no syntax or library newer than 3.8 
 `zoneinfo` without a fallback). The adapter uses the standard library only; `requirements-ci.txt` is for CI's checks.
 
 The host trial (`tests/trial/host_trial.py`) installs into the machine as root: run it only on a throwaway systemd
-machine or container (docs/sos-adapter-trial.md); CI runs it on its runner.
+machine or container (docs/sos-adapter-trial.md); CI runs it on its runner. The host integration trial
+(`tests/trial/host_integration.py`) runs the adapter against the School OS developer host of `bin/dev up`: the released
+development image `dev/host.lock` pins, pulled anonymously. The pin moves only with `tools/school_os.py pin`, never by
+hand; the unit and contract tests never need a host.
 
 ## The protocol's rules are not negotiable
 

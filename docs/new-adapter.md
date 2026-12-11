@@ -58,3 +58,10 @@
    written from the commits' Conventional Commits types (README.md, "Releases"). Until the key is there, the release
    run fails and says so: the adapter is not released, and nobody is told it is. Then pin a release in the
    institution's deployment repository and install it with `sos-adapter` (docs/sos-adapter-trial.md).
+
+9. **The School OS host.** The copy keeps the template's `dev/host.lock`, `bin/dev` and the host integration trial
+   (`.github/workflows/host-integration.yml`): `bin/dev up` starts the released School OS development image the lock
+   pins, pulled anonymously (the image is public: no login, secret or setting). Move the pin with
+   `tools/school_os.py pin` (the newest stable release; `--fast`: the newest fast one) in a pull request; the
+   repository variable `SCHOOL_OS_CHANNEL=fast` makes the weekly trial try the fast releases too (README.md, "Against a
+   School OS developer host").
