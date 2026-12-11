@@ -14,11 +14,11 @@ packaged for `sos-adapter` (`adapter.yaml`).
 | `example-push.py`, `example_push/` | the reference adapter: settings, the vendor client, the mapping, the spool, the protocol, the delivery |
 | `protocol/` | the HTTPS protocol: its text, the JSON schemas, examples, their recorded authoritative versions |
 | `mock/` | a mock School OS receiver (every answer of the protocol, fault injection) and a mock vendor API with synthetic data |
-| `tests/` | unit, protocol and error-handling tests (loopback only), the host fixture, the host trial |
+| `tests/` | unit, protocol and error-handling tests (loopback only), the host fixture, the host trial, the host integration trial |
 | `adapter.yaml`, `units/`, `example-push.env.example` | the package for `sos-adapter`: manifest, systemd units, the settings' example |
 | `ci.sh`, `.github/workflows/` | the check (locally and in CI), the automatic signed release |
-| `tools/` | the release (`release.py`, `package.py`), the schema comparison (`contracts.py`), a test CA (`test_ca.py`), the renaming for a new adapter (`new_adapter.py`) |
-| `bin/dev`, `dev/host.lock` | a local School OS developer host |
+| `tools/` | the release (`release.py`, `package.py`), the schema comparison (`contracts.py`), the School OS release of the developer host (`school_os.py`), a test CA (`test_ca.py`), the renaming for a new adapter (`new_adapter.py`) |
+| `bin/dev`, `dev/host.lock` | a local School OS developer host: the released School OS development image, pinned |
 | `docs/` | [making a new adapter](docs/new-adapter.md), [the sos-adapter trial](docs/sos-adapter-trial.md) |
 
 ## Run
@@ -45,13 +45,13 @@ another run holds the lock.
 
 ### Against a School OS developer host
 
-`bin/dev` starts a local School OS with synthetic data: a private container image pinned by digest in
-`dev/host.lock` (Docker with Compose v2). Log in to its registry once with an account that may read the image:
+`bin/dev` starts a local School OS with synthetic data from the released School OS development image that
+`dev/host.lock` pins: one School OS release, by digest (Docker with Compose v2). The image is public: it is pulled
+anonymously, without a login, a token or access to School OS's source. The working copy is attached live (read-only,
+`/workspace` in the host).
 
 ```sh
-gh auth refresh -h github.com -s read:packages
-gh auth token | docker login ghcr.io -u "$(gh api user --jq .login)" --password-stdin
-bin/dev up          # bin/dev status, logs, contracts, down, reset; bin/dev help
+bin/dev up          # bin/dev status, logs, shell, contracts, down, reset; bin/dev help
 ```
 
 It binds `core.printers/dev` at `https://localhost:8443/api/integration/v1/core.printers/dev` and writes its CA and the
@@ -64,7 +64,23 @@ EXAMPLE_STATE_DIR=/tmp/example-state ./example-push.py
 ```
 
 `bin/dev contracts` writes the host's published contracts into `.dev/contracts/`; `tools/contracts.py compare
-.dev/contracts` checks that this repository's schemas match them.
+.dev/contracts` checks that this repository's schemas match them. `tests/trial/host_integration.py` is the whole host
+integration trial on the running host (the contracts, a run of the adapter, a resend answered `duplicate`); CI runs it
+(`.github/workflows/host-integration.yml`) when the adapter changes, and once a week on a newer School OS release than
+the pinned one.
+
+The releases come from the image's registry (`tools/school_os.py`): a School OS release is `X.Y.Z` (stable) or
+`X.Y.Z-fast.N` (fast). Moving the pin is a pull request:
+
+```sh
+tools/school_os.py releases          # the releases of the pinned image
+tools/school_os.py pin               # the newest stable release into dev/host.lock
+tools/school_os.py pin --fast        # the newest release, fast or stable
+tools/school_os.py pin <registry>/<owner>/school-os-dev:<version>   # a given one (also: another namespace of the image)
+```
+
+The weekly trial follows the stable releases; the repository variable `SCHOOL_OS_CHANNEL=fast` makes it follow the fast
+ones too.
 
 ## Configuration
 

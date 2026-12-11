@@ -1,0 +1,117 @@
+# The host integration trial (tests/trial/host_integration.py): the adapter against a real School OS, the developer
+# host of the released School OS development image that dev/host.lock pins, started by bin/dev up as on a developer's
+# machine. The image is public: it is pulled anonymously (no login, secret or package permission).
+#
+# It runs when the adapter itself changes (a pull request or a push to main touching its Python, the manifest, the
+# mocks, the protocol, the pin or bin/dev; the paths name no adapter, as a renamed copy keeps .github/ unchanged), and
+# once a week on the newest School OS release (the repository variable SCHOOL_OS_CHANNEL: stable by default, or fast)
+# when that is not the pinned one: a new release is tried before it is pinned (tools/school_os.py pin). With no such
+# release there is nothing to try, and the run says so. By hand (workflow_dispatch), on the pin or on a release given.
+# A host that does not serve the adapter's function in a compatible version fails the trial with that reason: no pass.
+# Not a gate of a merge or a release (ci.yml is); the unit, protocol and contract tests need no host (ci.yml).
+name: host integration
+
+on:
+  pull_request:
+    paths:
+      - '**.py'
+      - 'adapter.yaml'
+      - 'bin/dev'
+      - 'dev/**'
+      - 'mock/**'
+      - 'protocol/**'
+      - 'tests/fixtures/**'
+      - '.github/workflows/host-integration.yml'
+  push:
+    branches: [main]
+    paths:
+      - '**.py'
+      - 'adapter.yaml'
+      - 'bin/dev'
+      - 'dev/**'
+      - 'mock/**'
+      - 'protocol/**'
+      - 'tests/fixtures/**'
+      - '.github/workflows/host-integration.yml'
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'A School OS release to try instead of the pin: a version, stable (the newest stable) or fast (the newest)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: host-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trial:
+    name: host integration (School OS development image)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # the host to try: the pin, or the release asked for (written into this checkout's dev/host.lock only)
+      - id: host
+        name: the School OS release
+        timeout-minutes: 3
+        env:
+          EVENT: ${{ github.event_name }}
+          RELEASE: ${{ inputs.release }}
+          CHANNEL: ${{ vars.SCHOOL_OS_CHANNEL }}
+        run: |
+          python3 -B tools/school_os.py check
+          case "$EVENT" in
+            schedule) want="${CHANNEL:-stable}" ;;
+            workflow_dispatch) want="$RELEASE" ;;
+            *) want='' ;;
+          esac
+          if [ -n "$want" ]; then
+            case "$want" in
+              stable) args=() ;;
+              fast) args=(--fast) ;;
+              *) args=("$(sed -nE 's/^([^#@[:space:]]+)@sha256:.*/\1/p' dev/host.lock):$want") ;;
+            esac
+            rc=0
+            python3 -B tools/school_os.py pin "${args[@]}" || rc=$?
+            if [ "$rc" != 0 ]; then
+              [ "$EVENT" = schedule ] && [ "$rc" = 3 ] || exit "$rc"
+              echo "No School OS $want release to try: nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+              echo try=no >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [ "$EVENT" = schedule ] && git diff --quiet dev/host.lock; then
+              echo "The newest School OS $want release is the pinned one: nothing new to try." | tee -a "$GITHUB_STEP_SUMMARY"
+              echo try=no >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "Host: $(grep -m1 '^#' dev/host.lock)" >> "$GITHUB_STEP_SUMMARY"
+          echo try=yes >> "$GITHUB_OUTPUT"
+      - name: bin/dev up
+        if: steps.host.outputs.try == 'yes'
+        timeout-minutes: 15
+        run: bin/dev up
+      - name: tests/trial/host_integration.py
+        if: steps.host.outputs.try == 'yes'
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          rc=0
+          python3 -B tests/trial/host_integration.py 2>&1 | tee "$RUNNER_TEMP/trial.log" || rc=$?
+          case "$rc" in
+            0) echo 'Passed.' >> "$GITHUB_STEP_SUMMARY" ;;
+            3) echo "No compatible host: $(sed -n 's/^NO COMPATIBLE HOST: //p' "$RUNNER_TEMP/trial.log")" >> "$GITHUB_STEP_SUMMARY" ;;
+            *) echo "Failed: $(grep -m1 '^FAILED' "$RUNNER_TEMP/trial.log")" >> "$GITHUB_STEP_SUMMARY" ;;
+          esac
+          exit "$rc"
+      - name: the host's logs
+        if: failure() && steps.host.outputs.try == 'yes'
+        run: bin/dev logs app 2>&1 | tail -200 || true

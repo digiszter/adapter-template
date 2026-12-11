@@ -1,2 +1,2 @@
-# The pinned School OS dev host image (dev host 0.2.1).
-ghcr.io/digiszter/dev-host@sha256:0533515e20a27eb35800552d6d506692f7de6119375801ef4eef77276708a3e6
+# The pinned School OS development image: School OS 0.1.0-fast.1 (fast), written by tools/school_os.py pin.
+ghcr.io/sitya/school-os-dev@sha256:88f8ed33a64a7611bcf354b0c6dd23320b0ab0e662ce213ccf5a906843111512
