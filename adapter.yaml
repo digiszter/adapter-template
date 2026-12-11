@@ -32,6 +32,7 @@ files:
   - path: README.md
   - path: CHANGELOG.md
   - path: LICENSE
+  - path: NOTICE
 check:
   argv: ["{release}/example-push.py", --version]
   expect: example-push 0.0.0
