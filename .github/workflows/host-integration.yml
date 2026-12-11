@@ -75,8 +75,8 @@ jobs:
           esac
           if [ -n "$want" ]; then
             case "$want" in
-              stable) args=() ;;
-              fast) args=(--fast) ;;
+              stable) args=(--newer) ;;
+              fast) args=(--fast --newer) ;;
               *) args=("$(sed -nE 's/^([^#@[:space:]]+)@sha256:.*/\1/p' dev/host.lock):$want") ;;
             esac
             rc=0
@@ -88,7 +88,7 @@ jobs:
               exit 0
             fi
             if [ "$EVENT" = schedule ] && git diff --quiet dev/host.lock; then
-              echo "The newest School OS $want release is the pinned one: nothing new to try." | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "The newest School OS $want release is not newer than the pinned one: nothing new to try." | tee -a "$GITHUB_STEP_SUMMARY"
               echo try=no >> "$GITHUB_OUTPUT"
               exit 0
             fi

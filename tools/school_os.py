@@ -4,9 +4,10 @@ dev/host.lock (bin/dev starts it; the host integration trial runs on it), found 
 
   tools/school_os.py releases [IMAGE]           the image's releases, oldest first: VERSION CHANNEL
   tools/school_os.py latest [--fast] [IMAGE]    the newest release and its digest: VERSION IMAGE@DIGEST
-  tools/school_os.py pin [--fast] [IMAGE[:VERSION]]
+  tools/school_os.py pin [--fast] [--newer] [IMAGE[:VERSION]]
                                                 pin a release in dev/host.lock: the newest (stable by default, with
-                                                --fast the newest fast or stable one) or the VERSION given
+                                                --fast the newest fast or stable one) or the VERSION given; with
+                                                --newer only a release after the pinned one (else nothing changes)
   tools/school_os.py check                      the pinned image is a School OS development image in its registry
 
 IMAGE is <registry>/<owner>/<name> (default: the one dev/host.lock names). The registry is read anonymously, as the
@@ -166,6 +167,17 @@ def newest(registry, fast):
     return found[-1]
 
 
+def pinned_version(registry):
+    """The release of the pinned image in REGISTRY's repository (the newest tag of its digest), or None."""
+    image, digest = pinned()
+    if image != registry.image:
+        return None
+    for version in reversed(registry.releases()):
+        if registry.digest(version) == digest:
+            return version
+    return None
+
+
 def write_lock(image, version, digest):
     os.makedirs(os.path.dirname(LOCK), exist_ok=True)
     with open(LOCK, "w", encoding="utf-8") as handle:
@@ -174,10 +186,11 @@ def write_lock(image, version, digest):
 
 
 def main(args):
-    fast = "--fast" in args
-    args = [a for a in args if a != "--fast"]
+    fast, newer = "--fast" in args, "--newer" in args
+    args = [a for a in args if a not in ("--fast", "--newer")]
     if not args or args[0] not in ("releases", "latest", "pin", "check") or len(args) > 2 \
-            or (args[0] == "check" and (len(args) > 1 or fast)) or (args[0] == "releases" and fast):
+            or (args[0] == "check" and (len(args) > 1 or fast)) or (args[0] == "releases" and fast) \
+            or (newer and args[0] != "pin"):
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2
     try:
@@ -202,6 +215,11 @@ def main(args):
         if args[0] == "latest":
             print("%s %s@%s" % (version, image, digest))
             return 0
+        if newer:
+            current = pinned_version(registry)
+            if current and order(version) <= order(current):
+                print("dev/host.lock: School OS %s is pinned; %s is not newer: nothing changes" % (current, version))
+                return 0
         registry.development(digest, version)
         write_lock(image, version, digest)
         print("dev/host.lock: School OS %s (%s), %s@%s" % (version, channel(version), image, digest))
