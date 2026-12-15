@@ -5,8 +5,9 @@
 # It runs when the adapter itself changes (a pull request or a push to main touching its Python, the manifest, the
 # mocks, the protocol, the pin or bin/dev; the paths name no adapter, as a renamed copy keeps .github/ unchanged), and
 # once a week on the newest School OS release (the repository variable SCHOOL_OS_CHANNEL: fast by default, or stable)
-# when that is not the pinned one: a new release is tried before it is pinned (tools/school_os.py pin). With no such
-# release there is nothing to try, and the run says so. By hand (workflow_dispatch), on the pin or on a release given.
+# when that is not the pinned one: a new release is tried before it is pinned (tools/school_os.py pin), and a passed
+# weekly trial pins it (the `pin` job: one pull request, ci.yml dispatched on its head, merged when that passed; a
+# refused merge fails the run). With no such release there is nothing to try, and the run says so. By hand (workflow_dispatch), on the pin or on a release given.
 # A host that does not serve the adapter's function in a compatible version fails the trial with that reason: no pass.
 # Not a gate of a merge or a release (ci.yml is); the unit, protocol and contract tests need no host (ci.yml).
 name: host integration
@@ -54,6 +55,10 @@ jobs:
     name: host integration (School OS development image)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      try: ${{ steps.host.outputs.try }}
+      lock: ${{ steps.host.outputs.lock }}
+      version: ${{ steps.host.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,6 +100,8 @@ jobs:
           fi
           echo "Host: $(grep -m1 '^#' dev/host.lock)" >> "$GITHUB_STEP_SUMMARY"
           echo try=yes >> "$GITHUB_OUTPUT"
+          echo "lock=$(base64 -w0 dev/host.lock)" >> "$GITHUB_OUTPUT"
+          echo "version=$(sed -nE '1s/.*School OS ([^ ]+) .*/\1/p' dev/host.lock)" >> "$GITHUB_OUTPUT"
       - name: bin/dev up
         if: steps.host.outputs.try == 'yes'
         timeout-minutes: 15
@@ -116,3 +123,52 @@ jobs:
         if: failure() && steps.host.outputs.try == 'yes'
         # bin/dev logs follows the log; the step stops it after a while
         run: timeout 20 bin/dev logs app 2>&1 | tail -200 || true
+
+  # a weekly trial of a newer release passed: pin it
+  pin:
+    needs: trial
+    if: github.event_name == 'schedule' && needs.trial.outputs.try == 'yes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          LOCK: ${{ needs.trial.outputs.lock }}
+          VERSION: ${{ needs.trial.outputs.version }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          [ -n "$VERSION" ] || { echo '::error::the trial named no version'; exit 1; }
+          branch="school-os/$VERSION"
+          title="chore: follow School OS $VERSION"
+          printf '%s' "$LOCK" | base64 -d > dev/host.lock
+          python3 -B tools/school_os.py check
+          pr="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')"
+          if [ -z "$pr" ]; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git switch -q -c "$branch"
+            git commit -q -m "$title" dev/host.lock
+            git -c "http.extraHeader=Authorization: Basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+              push -q -f origin "HEAD:refs/heads/$branch"
+            gh pr create --base "$BASE" --head "$branch" --title "$title" \
+              --body "School OS $VERSION, its development image by digest (dev/host.lock), after its host integration trial passed. Merged by the host integration workflow when CI passes on it."
+            pr="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number')"
+          fi
+          gh pr list --state open --json number,headRefName \
+            --jq ".[] | select((.headRefName | startswith(\"school-os/\")) and .headRefName != \"$branch\") | .number" \
+            | while read -r old; do gh pr close "$old" --delete-branch --comment "School OS $VERSION replaces it (#$pr)."; done
+          sha="$(gh pr view "$pr" --json headRefOid --jq .headRefOid)"
+          # the run's token starts no pull request workflow: CI is dispatched on the branch, on that very commit
+          url="$(gh workflow run ci.yml --ref "$branch")"
+          run="${url##*/}"
+          gh run watch "$run" --exit-status --interval 15
+          [ "$(gh run view "$run" --json headSha --jq .headSha)" = "$sha" ] || { echo "::error::CI ran on another commit than the pull request's head $sha"; exit 1; }
+          gh pr merge "$pr" --squash --match-head-commit "$sha" --delete-branch
