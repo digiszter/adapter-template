@@ -11,6 +11,7 @@ here; anything that changes validation may not.
   tools/contracts.py compare DIR    the published schemas under DIR (found by $id, in any layout: e.g. the
                                     contracts a School OS developer host hands out) validate the same as the local ones,
                                     and DIR's versions.json (when it has one) names the same integration contract
+                                    (a patch release apart counts as the same: a patch only clarifies the text)
   tools/contracts.py fingerprint FILE...
 Exit code 0: they agree; 1: a difference (printed); 2: usage."""
 
@@ -75,6 +76,12 @@ def published(directory):
     return found
 
 
+def minor(version):
+    """MAJOR.MINOR of a MAJOR.MINOR.PATCH version, or None."""
+    parts = str(version or "").split(".")
+    return tuple(parts[:2]) if len(parts) == 3 and all(p.isdigit() for p in parts) else None
+
+
 def compare(directory):
     found = published(directory)
     bad = 0
@@ -83,6 +90,9 @@ def compare(directory):
         theirs, ours = load(versions).get("integration_contract"), recorded().get("integration_contract")
         if theirs == ours:
             print("integration contract %s: same as versions.json" % ours)
+        elif minor(theirs) is not None and minor(theirs) == minor(ours):
+            # a patch release only clarifies the text (the contract's SemVer); the schemas below decide
+            print("integration contract %s, versions.json %s: a patch release apart" % (ours, theirs))
         else:
             print("integration contract: DIFFERS (contracts.json %s, versions.json %s)" % (ours, theirs))
             bad += 1

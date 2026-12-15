@@ -101,7 +101,10 @@ class SchemaTest(unittest.TestCase):
         compare = ["python3", "-B", os.path.join(REPO, "tools", "contracts.py"), "compare", tmp]
         for item in load(PROTOCOL, "contracts.json")["schemas"]:
             shutil.copy(os.path.join(REPO, item["file"]), tmp)
-        for version, code in ((ours, 0), ("0.9.0", 1)):
+        major, minor_, patch = ours.split(".")
+        patch_apart = "%s.%s.%d" % (major, minor_, int(patch) + 2)
+        next_minor = "%s.%d.0" % (major, int(minor_) + 1)
+        for version, code in ((ours, 0), (patch_apart, 0), (next_minor, 1), ("0.9.0", 1)):
             with open(os.path.join(tmp, "versions.json"), "w") as handle:
                 json.dump({"integration_contract": version}, handle)
             result = subprocess.run(compare, stdout=subprocess.PIPE, universal_newlines=True)
