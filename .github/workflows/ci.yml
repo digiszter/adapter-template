@@ -10,6 +10,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # by the host integration workflow's pin job, on its pull request's branch (the run's token starts no pull request run)
+  workflow_dispatch:
 
 permissions:
   contents: read
