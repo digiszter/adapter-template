@@ -138,6 +138,7 @@ jobs:
       contents: write
       pull-requests: write
       actions: write
+      statuses: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -175,4 +176,10 @@ jobs:
           run="${url##*/}"
           gh run watch "$run" --exit-status --interval 15
           [ "$(gh run view "$run" --json headSha --jq .headSha)" = "$sha" ] || { echo "::error::CI ran on another commit than the pull request's head $sha"; exit 1; }
+          # a dispatched run's jobs count as no required check of a ruleset, a commit status does: every passed job of
+          # that CI run is written on the head as a status of the job's own name
+          gh run view "$run" --json jobs --jq '.jobs[] | select(.conclusion == "success") | [.name, .url] | @tsv' \
+            | while IFS=$'\t' read -r name job; do
+                gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$sha" -f state=success -f "context=$name" -f "target_url=$job" > /dev/null
+              done
           gh pr merge "$pr" --squash --match-head-commit "$sha" --delete-branch
