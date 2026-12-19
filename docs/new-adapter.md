@@ -75,7 +75,7 @@
    pins, pulled anonymously (the image is public: no login, secret or setting) and used under the [School OS
    Development License](https://github.com/digiszter/integration-contract/tree/main/school-os-license) (each release
    tag of that repository keeps the version current at its release; README.md, "Licence"). Move the pin with
-   `tools/school_os.py pin` (the newest stable release; `--fast`: the newest fast one) in a pull request. The weekly
-   trial tries every newer release (the repository variable `SCHOOL_OS_CHANNEL=stable`: the stable ones only) and, when
+   `tools/school_os.py pin` (the newest stable release; `--fast`: the newest fast one) in a pull request. The trial after
+   every School OS release tries it (the repository variable `SCHOOL_OS_CHANNEL=stable`: the stable ones only) and, when
    it passes, moves the pin itself (README.md, "Against a School OS developer host"); it needs the repository's Actions
    setting "Allow GitHub Actions to create and approve pull requests".
