@@ -1,2 +1,2 @@
-# The pinned School OS development image: School OS 0.1.0-fast.9 (fast), written by tools/school_os.py pin.
-ghcr.io/digiszter/school-os-dev@sha256:05b4c7115b6d9d56817fe71ebf212150fd2bbd8d0edbc6dca6f67a53935b0367
+# The pinned School OS development image: School OS 0.1.0-fast.10 (fast), written by tools/school_os.py pin.
+ghcr.io/digiszter/school-os-dev@sha256:453cc717f664a7990953cb803ebf69070047c6ea818c5770996641902fadc20a
