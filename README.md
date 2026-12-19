@@ -67,8 +67,8 @@ EXAMPLE_STATE_DIR=/tmp/example-state ./example-push.py
 `bin/dev contracts` writes the host's published contracts into `.dev/contracts/`; `tools/contracts.py compare
 .dev/contracts` checks that this repository's schemas match them. `tests/trial/host_integration.py` is the whole host
 integration trial on the running host (the contracts, a run of the adapter, a resend answered `duplicate`); CI runs it
-(`.github/workflows/host-integration.yml`) when the adapter changes, and once a week on a newer School OS release than
-the pinned one; a passed weekly trial moves the pin in a pull request that the workflow merges when CI passes on it.
+(`.github/workflows/host-integration.yml`) when the adapter changes, and after every School OS release on a newer release than
+the pinned one (the release starts it); a passed trial of it moves the pin in a pull request that the workflow merges when CI passes on it.
 
 The releases come from the image's registry (`tools/school_os.py`): a School OS release is `X.Y.Z` (stable) or
 `X.Y.Z-fast.N` (fast). Moving the pin by hand is a pull request:
@@ -80,7 +80,7 @@ tools/school_os.py pin --fast        # the newest release, fast or stable
 tools/school_os.py pin <registry>/<owner>/school-os-dev:<version>   # a given one (also: another namespace of the image)
 ```
 
-The weekly trial follows the fast releases (every release); the repository variable `SCHOOL_OS_CHANNEL=stable` makes it
+The trial after a release follows the fast releases (every release); the repository variable `SCHOOL_OS_CHANNEL=stable` makes it
 follow the stable ones only.
 
 ## Configuration

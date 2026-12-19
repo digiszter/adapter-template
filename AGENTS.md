@@ -16,7 +16,7 @@ The host trial (`tests/trial/host_trial.py`) installs into the machine as root: 
 machine or container (docs/sos-adapter-trial.md); CI runs it on its runner. The host integration trial
 (`tests/trial/host_integration.py`) runs the adapter against the School OS developer host of `bin/dev up`: the released
 development image `dev/host.lock` pins, pulled anonymously. The pin moves only with `tools/school_os.py pin` (by hand, or by the
-weekly trial when a newer release passes), never by editing the file; the unit and contract tests never need a host.
+trial after a School OS release when it passes), never by editing the file; the unit and contract tests never need a host.
 
 ## The protocol's rules are not negotiable
 
