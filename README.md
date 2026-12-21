@@ -167,10 +167,9 @@ License 2.0 and the template's copyright notice and attributions: `tools/new_ada
 and `tests/test_package.py` fails when one of them is missing from the package (docs/new-adapter.md, step 2).
 
 The School OS developer host (`bin/dev`) runs School OS's development image, which is not part of this repository and
-not under its licence: it is used under the [School OS Development
-License](https://github.com/digiszter/integration-contract/tree/main/school-os-license) (`LICENSE-DEVELOPMENT.md`,
-`LicenseRef-School-OS-Development`), published with School OS's integration contract, so it can be read before the
-image is pulled; each release tag of that repository keeps the version current at its release, and the image carries
-the same texts in `/usr/share/school-os/licenses/`. It allows development, testing, CI, demonstration and evaluation,
-commercial adapter development among them, not an institution's production use, and does not restrict the licence of
-an adapter's own code.
+not under its licence: it is used under the [School OS
+licence](https://github.com/digiszter/integration-contract/tree/main/school-os-license) (`LICENSE.md`,
+`LicenseRef-School-OS`), published with School OS's integration contract, so it can be read before the image is
+pulled; each release tag of that repository keeps the version current at its release, and the image carries the same
+texts in `/usr/share/school-os/licenses/`. It always allows development, testing, CI, demonstration and evaluation,
+commercial adapter development among them, and does not restrict the licence of an adapter's own code.

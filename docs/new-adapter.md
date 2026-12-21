@@ -27,8 +27,8 @@
    2.0 moves to `LICENSE-APACHE-2.0`, and the README's "Licence" says which covers what. Either way `NOTICE`, the
    template's copyright notice, stays as it is (the adapter's own notice may follow it), `adapter.yaml` lists every
    licence file and `NOTICE`, so every package carries them, and the copy's `tests/test_package.py` fails when one of
-   them is missing from the package. The School OS Development License, under which the developer host runs (9), does
-   not restrict the adapter's own licence.
+   them is missing from the package. The School OS licence, under which the developer host runs (9), does not
+   restrict the adapter's own licence.
 
 3. **The release key.** One ed25519 SSH key per repository, its private half only in the repository's
    `RELEASE_SIGNING_KEY` secret. Make it in memory and pipe it straight into the secret, so no copy stays:
@@ -73,7 +73,7 @@
 9. **The School OS host.** The copy keeps the template's `dev/host.lock`, `bin/dev` and the host integration trial
    (`.github/workflows/host-integration.yml`): `bin/dev up` starts the released School OS development image the lock
    pins, pulled anonymously (the image is public: no login, secret or setting) and used under the [School OS
-   Development License](https://github.com/digiszter/integration-contract/tree/main/school-os-license) (each release
+   licence](https://github.com/digiszter/integration-contract/tree/main/school-os-license) (each release
    tag of that repository keeps the version current at its release; README.md, "Licence"). Move the pin with
    `tools/school_os.py pin` (the newest stable release; `--fast`: the newest fast one) in a pull request. The trial after
    every School OS release tries it (the repository variable `SCHOOL_OS_CHANNEL=stable`: the stable ones only) and, when
